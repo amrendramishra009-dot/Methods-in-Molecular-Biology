@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reporter Assay: Interactive Theory</title>
+<style>
+:root{--bg:#f3f6fa;--panel:#fff;--elev:#e9eff6;--line:#c2cddb;--text:#14213a;--muted:#46556b;--teal:#0f766e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+main,header,footer{max-width:1120px;margin:0 auto}
+header a{color:var(--teal);font-size:.92rem}
+h1{font-size:1.5rem}h2{font-size:1.2rem;margin-bottom:8px}h3{font-size:.95rem;margin:14px 0 4px;color:var(--teal)}
+p,li{color:var(--muted)}ul{padding-left:20px}li{margin:3px 0}b{color:var(--text)}
+button,select{font:inherit;color:var(--text);background:var(--elev);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--teal)}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true],button[aria-current=step],.go{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#nav button{padding:6px 11px;font-size:.88rem}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+canvas{display:block;width:100%;margin:0 auto;background:#fbfdff;border:1px solid var(--line);border-radius:10px}
+#cv{max-width:500px;aspect-ratio:1}
+.bar{height:4px;background:var(--elev);border-radius:2px;margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--teal);border-radius:2px}
+.note{border-left:3px solid var(--teal);padding-left:12px;margin-top:12px;color:var(--text)}
+.choice{background:var(--elev);border-radius:8px;padding:12px;margin-top:14px}.choice .row{margin:8px 0 0}.choice button{background:var(--panel);text-align:left}
+.choice button[aria-pressed=true]{background:var(--teal)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td{color:var(--muted)}td:first-child{color:var(--text)}
+.q{border-top:1px solid var(--line);padding:12px 0}.q p:first-child{color:var(--text)}
+.q .right{background:#dcfce7;border-color:#16a34a}.q .wrong{background:#ffe4e6;border-color:#e11d48}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer}details p{margin-top:8px}
+footer{padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.9rem;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}.two .panel{margin-bottom:0}.two{margin-bottom:16px}
+.tool{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+label{display:block;color:var(--text);font-size:.95rem;margin:8px 0}input[type=range]{width:100%;accent-color:var(--teal);display:block;margin-top:4px}
+input[type=number]{font:inherit;width:100%;padding:7px 10px;border:1px solid #7a8aa0;border-radius:8px;background:#fff;color:var(--text)}
+.seq{font:600 .95rem/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:var(--text)}
+@media(max-width:820px){.grid,.tool{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← All methods</a>
+  <h1>Reporter Assay</h1>
+  <p>A reporter gene makes a product that is easy to see or measure, such as light, fluorescence or colour. Join it to a DNA sequence, and the signal reports when, where and how strongly that sequence works.</p>
+  <nav class="row" id="nav" aria-label="Steps"></nav>
+</header>
+<main>
+  <div class="grid">
+    <div class="panel">
+      <canvas id="cv" role="img" aria-label="Animation of this step"></canvas>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="row"><button id="back">Back</button><button id="replay">Replay</button><button id="next" class="go">Next step</button><button id="auto" aria-pressed="false">Play all</button></div>
+    </div>
+    <div class="panel" id="info" aria-live="polite"></div>
+  </div>
+  <div class="panel">
+<h2>Try it: dissect a promoter</h2>
+<div class="tool"><canvas id="v1" role="img" aria-label="Promoter diagram and bar chart of reporter activity"></canvas>
+<div><p>Remove one element at a time and see what happens to the activity. Then change the transfection efficiency and compare the raw signal with the ratio.</p><p style="margin-top:8px"><b>Elements in the plasmid</b></p><div class="row" id="el"></div><label>Cells that took up DNA: <b id="kv"></b><input type="range" id="t1" min="10" max="90" step="5" value="50"></label><p id="msg" class="note" aria-live="polite"></p></div></div>
+  </div>
+  <div class="panel"><h2>Try it: choose the best reporter</h2><p id="rt"></p><div class="row" id="ro"></div><p id="rm" class="note" aria-live="polite"></p><div class="row"><button id="rn">Next question</button></div></div>
+  <div class="panel tw"><h2>Common reporter genes</h2><table><tr><th>Reporter</th><th>What you measure</th><th>Do cells stay alive?</th><th>Best for</th></tr><tr><td>Luciferase (firefly, <i>Renilla</i>)</td><td>Light, after adding a substrate</td><td>Usually lysed; can also be used in living animals</td><td>Exact measurement; screening</td></tr><tr><td>GFP and other fluorescent proteins</td><td>Fluorescence; no substrate</td><td>Yes</td><td>Living cells; where and when</td></tr><tr><td><i>lacZ</i> (β-galactosidase)</td><td>Blue (X-gal) or yellow (ONPG) colour</td><td>Usually no</td><td>Staining tissues; bacteria</td></tr><tr><td>GUS (β-glucuronidase)</td><td>Blue stain (X-Gluc)</td><td>Usually no</td><td>Plants</td></tr><tr><td>SEAP (secreted alkaline phosphatase)</td><td>Enzyme activity in the medium</td><td>Yes</td><td>Repeated samples from one dish</td></tr><tr><td>CAT</td><td>Enzyme test, often radioactive</td><td>No</td><td>Older studies; now rarely used</td></tr></table></div>
+  <div class="panel tw"><h2>The three main controls</h2><table><tr><th>Control</th><th>What it tells you</th></tr><tr><td>Empty vector (no promoter)</td><td>The background signal</td></tr><tr><td>Second reporter with a constant promoter</td><td>How well the transfection worked</td></tr><tr><td>Mutated site</td><td>Whether the effect depends on that sequence</td></tr></table>
+  </div>
+  <div class="panel tw"><h2>How to read the result</h2><table><tr><th>What you see</th><th>What it means</th></tr><tr><td>High reporter activity compared with the promoter-less vector</td><td>The cloned sequence works as a promoter in these cells</td></tr><tr><td>Activity falls when an element is deleted or mutated</td><td>That element activates transcription</td></tr><tr><td>Activity rises when an element is deleted</td><td>That element represses transcription (a silencer)</td></tr><tr><td>Activity rises when a transcription factor is added</td><td>The factor activates this promoter, directly or indirectly</td></tr><tr><td>The effect of the factor is lost when its site is mutated</td><td>The factor acts through that site</td></tr><tr><td>The test reporter and the control reporter both change</td><td>Probably a difference in transfection or cell number, not in the promoter</td></tr></table></div>
+  <div class="two">
+    <div class="panel"><h2>Applications</h2><ul><li><b>Gene regulation:</b> finding promoters, enhancers and silencers, and testing transcription factors</li><li><b>Cell signalling:</b> a hormone or cAMP response element before the reporter shows when a pathway is active</li><li><b>Drug discovery:</b> testing thousands of compounds on one pathway or receptor</li><li><b>MicroRNA studies:</b> a 3′ UTR placed after the reporter shows whether a microRNA lowers expression</li><li><b>Development:</b> GFP or <i>lacZ</i> shows where and when a gene is active in an embryo</li><li><b>Plant biology:</b> GUS shows which plant tissues use a promoter</li><li><b>Cell biology:</b> GFP fused to a protein shows where the protein goes in a living cell</li><li><b>Protein interactions:</b> yeast two-hybrid uses reporter genes as its signal</li><li><b>Disease models:</b> tumour cells or microbes that make luciferase can be followed in a living animal</li><li><b>Environment:</b> bacteria with a metal-sensitive promoter give a signal in polluted water</li><li><b>Large scale:</b> thousands of sequences are tested together and read by sequencing (MPRA)</li></ul></div>
+    <div class="panel"><h2>Limitations</h2><ul><li>The plasmid is not packed like a chromosome, so distant enhancers and chromatin effects may be missed</li><li>Many copies per cell can use up the cell's transcription factors</li><li>It measures the reporter protein, so changes in translation or stability also affect the signal</li><li>The result may differ between cell types</li><li>GFP is a stable protein, so its signal falls slowly after a promoter is switched off</li></ul></div>
+  </div>
+  <div class="panel"><h2>Exam-style questions</h2><h3>Multiple choice</h3><div id="quiz"></div><p id="score" class="note" aria-live="polite">Choose an answer to begin.</p>
+  <h3 style="margin-top:20px">Written answers</h3><p style="margin-bottom:8px">Write your own answer first, then open the model answer.</p><details><summary>What are the properties of a good reporter gene?</summary><p>Its product is easy to measure, sensitive and gives a signal over a wide range. It is absent from the host cells, so the background is low. It does not harm the cell. Firefly luciferase, Renilla luciferase, GFP, β-galactosidase (<i>lacZ</i>) and CAT are examples.</p></details><details><summary>Explain the purpose of the second reporter in a dual-luciferase assay.</summary><p>A plasmid with Renilla luciferase under a constant promoter is added with the test plasmid. Its signal depends on how many cells took up DNA, how many cells survived and how well they were lysed. Dividing firefly by Renilla corrects for these differences, so the ratio reflects the activity of the test promoter.</p></details><details><summary>How would you show that a transcription factor activates a promoter through a specific site?</summary><p>Transfect cells with the wild-type promoter–luciferase plasmid with and without a plasmid that expresses the factor. Repeat with a promoter in which only the suspected site is mutated. If the factor raises activity of the wild-type but not of the mutant, it acts through that site. EMSA or ChIP can then show that the factor binds there.</p></details><details><summary>Compare luciferase, GFP and <i>lacZ</i> as reporter genes.</summary><p>Luciferase makes light when its substrate is added. It is very sensitive, has low background and suits exact measurement. GFP fluoresces green in blue light and needs no added substrate, so it shows expression in living cells over time, but it is usually less sensitive. <i>lacZ</i> codes for β-galactosidase. X-gal gives a blue stain that shows the location in fixed tissue, and ONPG gives a yellow product that can be measured. The choice depends on whether the question is how much, where or when.</p></details><details><summary>Describe four different applications of reporter genes.</summary><p>Any four with one line each. For example: finding promoter elements by deletion; screening drugs with a pathway response element before luciferase; testing a microRNA target with a 3′ UTR after the reporter; following gene expression in a living embryo with GFP; locating promoter activity in plant tissues with GUS; detecting metals in water with bacteria that carry a metal-sensitive promoter.</p></details></div>
+</main>
+<footer>© 2026 Dr. Amrendra Mishra, GITAM University<br>Simplified teaching model. Results shown are typical examples, not measurements.</footer>
+<script>
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)').matches,PI=Math.PI;
+const cv=$('cv');let g=cv.getContext('2d'),T=0;
+const INK='#14213a',GREY='#64748b',BLUE='#2563eb',RED='#dc2626',GREEN='#15803d',PURP='#8b5cf6',PINK='#f472b6',SKY='#38bdf8',GOLD='#f59e0b';
+/* ---------- Drawing helpers (420 x 420 units) ---------- */
+const seg=(p,a,b)=>{const x=Math.min(1,Math.max(0,(p-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,wob=(i,a=3)=>still?0:a*Math.sin(T*1.4+i*2.1);
+const rnd=s=>{let a=s*7919+13;return()=>{a=(a*16807+11)%2147483647;return a/2147483647}};
+const fade=(al,f)=>{if(al<=0)return;g.save();g.globalAlpha*=al;f();g.restore()};
+const at=(x,y,r,f)=>{g.save();g.translate(x,y);g.rotate(r);f();g.restore()};
+function txt(s,x,y,o={}){fade(o.al??1,()=>{g.font=`${o.b?'700':'500'} ${o.z||14}px -apple-system,"Segoe UI",Roboto,sans-serif`;g.textAlign=o.c||'center';g.textBaseline='middle';const L=String(s).split('\n'),h=(o.z||14)*1.2;L.forEach((l,i)=>{const yy=y+(i-(L.length-1)/2)*h;if(!o.nohalo){g.strokeStyle=o.halo||'#fbfdff';g.lineWidth=4;g.lineJoin='round';g.strokeText(l,x,yy)}g.fillStyle=o.f||INK;g.fillText(l,x,yy)})})}
+function line(x1,y1,x2,y2,c=INK,w=2,d){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.setLineDash(d||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c=INK,w=2){line(x1,y1,x2,y2,c,w);const a=Math.atan2(y2-y1,x2-x1);g.fillStyle=c;g.beginPath();g.moveTo(x2+3*Math.cos(a),y2+3*Math.sin(a));g.lineTo(x2-8*Math.cos(a-.45),y2-8*Math.sin(a-.45));g.lineTo(x2-8*Math.cos(a+.45),y2-8*Math.sin(a+.45));g.fill()}
+function rr(x,y,w,h,r,f,s,lw=1.5){g.beginPath();g.roundRect(x,y,w,h,r);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function disc(x,y,r,f,s,lw=1.5){g.beginPath();g.arc(x,y,Math.max(0,r),0,7);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function helix(x0,x1,y,o={}){const a=o.a||8,w=o.w||38,c1=o.c1||BLUE,c2=o.c2||RED,k=2*PI/w,ph=o.ph||0;fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=6)line(x,y+a*Math.sin((x+ph)*k),x,y-a*Math.sin((x+ph)*k),'#94a3b8',1.3);for(const[c,s]of[[c1,1],[c2,-1]]){g.strokeStyle=c;g.lineWidth=o.lw||3;g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+s*a*Math.sin((x+ph)*k));g.stroke()}})}
+function duplex(x0,x1,y,o={}){fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=8)line(x,y,x,y+10,'#94a3b8',1.5);line(x0,y,x1,y,o.c1||BLUE,3.5);line(x0,y+10,x1,y+10,o.c2||BLUE,3.5)})}
+function wave(x0,x1,y,c,o={}){g.strokeStyle=c;g.lineWidth=o.lw||3;g.lineCap='round';g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+(o.a??4)*Math.sin((x-x0)/(o.w||9)));g.stroke()}
+const shade=(c,k)=>{const n=parseInt(c.slice(1),16);return'#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*k).toString(16).padStart(2,'0')).join('')};
+function blob(x,y,r,c,l,o={}){fade(o.al??1,()=>{const P=[[-.45,-.2,.62],[.4,-.3,.6],[.45,.28,.55],[-.35,.35,.58],[0,0,.75]];for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r+1.6,shade(c,.62));for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r,c);if(l)txt(l,x,y,{b:1,z:o.z||14,f:o.f||INK,nohalo:1})})}
+function ab(x,y,r=0,c='#16a34a',s=1){at(x,y,r,()=>{g.scale(s,s);const d=shade(c,.65);for(const q of[-1,1]){line(q*3,24,q*3,0,d,5);line(q*3,0,q*15,-17,d,5);line(q*10,2,q*20,-12,d,4);line(q*3,24,q*3,0,c,3);line(q*3,0,q*15,-17,c,3);line(q*10,2,q*20,-12,c,2)}})}
+function bead(x,y,r,l){const G=g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);G.addColorStop(0,'#f1f5f9');G.addColorStop(1,'#8391a5');disc(x,y,r,G,'#56657a');if(l)txt(l,x,y,{z:12,nohalo:1,b:1})}
+function star(x,y,r=8,c='#ea580c'){g.fillStyle=c;g.beginPath();for(let i=0;i<10;i++){const q=i%2?r*.45:r,a=i*PI/5-PI/2;g.lineTo(x+q*Math.cos(a),y+q*Math.sin(a))}g.fill()}
+function pac(x,y,r,c='#65a30d',dir=0){const m=still?.5:.25+.25*Math.abs(Math.sin(T*5));at(x,y,dir,()=>{g.fillStyle=c;g.strokeStyle=shade(c,.6);g.lineWidth=1.5;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,m,2*PI-m);g.closePath();g.fill();g.stroke()})}
+function gel(x,y,w,h,xs,o={}){const G=g.createLinearGradient(0,y,0,y+h);G.addColorStop(0,'#e3e6ea');G.addColorStop(1,'#eef0f3');g.fillStyle=G;g.fillRect(x,y,w,h);g.strokeStyle='#94a3b8';g.lineWidth=1.5;g.strokeRect(x,y,w,h);if(!o.nowell)for(const a of xs)rr(a-(o.lw||16),y+5,2*(o.lw||16),6,1,'#b6bfca')}
+function band(x,y,w,h,al=1){if(al<=.01)return;g.save();g.globalAlpha*=Math.min(1,al);g.shadowColor='#1b2230';g.shadowBlur=h;g.fillStyle='#1b2230';g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,h/2);g.fill();g.restore()}
+function smear(x,y0,y1,w,al,pk=.5){if(al<=0||y1<=y0)return;g.save();g.globalAlpha*=al;const G=g.createLinearGradient(0,y0,0,y1);G.addColorStop(0,'#1b223000');G.addColorStop(pk,'#1b2230');G.addColorStop(1,'#1b223000');g.fillStyle=G;g.fillRect(x-w/2,y0,w,y1-y0);g.restore()}
+function brack(x,y0,y1,c=INK){line(x,y0,x+7,y0,c);line(x+7,y0,x+7,y1,c);line(x,y1,x+7,y1,c)}
+/* Extra canvases for the "try it" tools */
+const views=[];
+function view(id,W,H,draw){const c=$(id);c.style.aspectRatio=W+'/'+H;const r=()=>{const w=c.clientWidth,k=Math.min(3,devicePixelRatio||1);if(!w)return;c.width=Math.round(w*k);c.height=Math.round(w*k*H/W);const old=g;g=c.getContext('2d');g.setTransform(c.width/W,0,0,c.width/W,0,0);draw();g=old};views.push(r);return r}
+addEventListener('resize',()=>views.forEach(f=>f()));
+const pressed=(box,b)=>[...box.children].forEach(x=>x.setAttribute('aria-pressed',x==b));
+
+/* ---------- This technique ---------- */
+const START='Build the plasmid',C={rp:'luc',pr:'wt',tf:'yes'};
+/* gene label, protein, control reporter, ratio label, colour */
+const RP={luc:['Luciferase gene','luciferase','Renilla luciferase','Firefly ÷ Renilla',GOLD,'#fde68a'],gfp:['GFP gene','GFP','a red fluorescent protein','Green ÷ red','#4ade80','#bbf7d0'],lac:['lacZ gene','β-galactosidase','luciferase','β-galactosidase ÷ control','#60a5fa','#bfdbfe']},R0=()=>RP[C.rp];
+const EL={wt:'TF site + core promoter',mut:'mutated TF site + core',none:''},act=()=>C.pr=='none'?.02:C.tf=='yes'&&C.pr=='wt'?1:.2;
+const ACT=(pr,tf)=>pr=='none'?.02:tf=='yes'&&pr=='wt'?1:.2;
+function cassette(x,y,s,o={}){at(x,y,0,()=>{g.scale(s,s);line(-170,0,185,0,INK,3);if(C.pr!='none'){rr(-140,-16,56,32,4,C.pr=='wt'?'#c4b5fd':'#e2e8f0',C.pr=='wt'?'#6d28d9':'#64748b');txt(C.pr=='wt'?'TF site':'mutant',-112,0,{z:12,nohalo:1});if(C.pr=='mut')line(-138,14,-86,-14,'#b91c1c',2);rr(-78,-16,62,32,4,'#93c5fd',BLUE);txt('Promoter',-47,0,{z:12,nohalo:1})}arrow(-8,-16,-8,-36);arrow(-8,-36,24,-36);rr(8,-18,150,36,4,R0()[5],'#475569');txt(R0()[0],83,0,{z:14,b:1,nohalo:1})})}
+const cell=(x,y,r)=>{disc(x,y,r,'#fdf4e7','#d18b4a',3);disc(x,y,r*.5,'#e0e7ff','#818cf8',2)};
+const ring=(x,y,r,c)=>{disc(x,y,r,null,c,4);line(x+r*.7,y-r*.7,x+r*1.05,y-r*.2,GOLD,5)};
+const CE=[[110,130],[300,120],[205,215],[100,300],[310,300]];
+function mLuc(p){const k=act(),s=p<.5,a=s?seg(p,.12,.4):seg(p,.62,.9),L=s?Math.sqrt(k):.62,col=s?'190,242,60':'96,165,250';rr(60,60,300,270,16,'#0b1322','#334155',2);const G=g.createRadialGradient(210,215,8,210,215,130);G.addColorStop(0,`rgba(${col},${a*L})`);G.addColorStop(1,`rgba(${col},0)`);g.fillStyle=G;g.fillRect(62,62,296,266);rr(170,150,80,120,[4,4,18,18],`rgba(${col},${.12+a*L*.75})`,'#cbd5e1',2.5);txt(s?'1. Firefly luciferase':'2. Renilla luciferase',210,88,{f:'#fff',nohalo:1,b:1});txt(s?'luciferin + ATP + O₂':'coelenterazine + O₂',210,112,{f:'#cbd5e1',nohalo:1,z:13});txt('Light from firefly: '+Math.round(k*10000).toLocaleString()+' units',210,358,{al:seg(p,.3,.45),b:1});txt('Light from Renilla: 5,000 units',210,384,{al:seg(p,.8,.95),b:1})}
+function field(col,al,bg){rr(60,60,300,250,16,bg,'#334155',2);CE.forEach(([x,y],i)=>{const X=85+(x-85)*.98+10,Y=82+(y-60)*.78;disc(X,Y,30,bg=='#0b1322'?'#16213a':'#fdf4e7',bg=='#0b1322'?'#334155':'#d18b4a',2);if(i%2==0)fade(al,()=>disc(X,Y,30,col))})}
+function mGfp(p){const k=act(),s=p<.5,a=s?seg(p,.12,.4):seg(p,.62,.9);field(s?'#4ade80':'#f87171',a*(s?Math.max(.05,k):.6),'#0b1322');txt(s?'1. Test reporter: GFP':'2. Control: red fluorescent protein',210,36,{b:1});txt('Green light: '+Math.round(k*10000).toLocaleString()+' units',210,345,{b:1,al:seg(p,.3,.45)});txt('Red light: 5,000 units',210,370,{b:1,al:seg(p,.8,.95)});txt('Only cells that took up the plasmids glow',210,396,{z:13,f:GREY})}
+function mLac(p){const k=act(),s=p<.5,a=s?seg(p,.12,.4):seg(p,.6,.85);txt(s?'Where? X-gal stain':'How much? ONPG in a cell lysate',210,36,{b:1});if(s)field('#2563eb',a*Math.max(.04,k*.85),'#f8fafc');else{rr(165,80,90,210,[4,4,20,20],'#ffffff','#94a3b8',2.5);rr(169,140,82,146,[2,2,17,17],`rgba(250,204,21,${.06+a*k*.85})`);txt('yellow product\n(read at 420 nm)',325,200,{z:13})}
+ txt('Yellow colour: '+k.toFixed(2),210,345,{b:1,al:seg(p,.75,.88)});txt('Control reporter: 0.50',210,370,{b:1,al:seg(p,.82,.95)})}
+const STEPS=[
+{nav:'Plasmid',title:'Join the promoter to a reporter gene',act:['Choose a reporter gene.','Clone the DNA sequence you want to test in front of it.','Make versions with a mutated or missing element.'],why:'The reporter gene has <b>no promoter of its own</b>. It is transcribed only if the cloned sequence can start transcription. The amount of reporter protein therefore shows the strength of that sequence.',
+ch:[['rp','Which reporter gene?',{luc:'Luciferase',gfp:'GFP',lac:'lacZ'},{luc:'Makes <b>light</b> from a substrate. Very sensitive; best for exact measurement.',gfp:'<b>Fluoresces</b> green in blue light. No substrate is added, and cells can stay alive.',lac:'Codes for β-galactosidase, which makes a <b>coloured</b> product. Good for staining cells and tissues.'}],['pr','What do you place before the reporter?',{wt:'Promoter with its TF site',mut:'Promoter with a mutated TF site',none:'Nothing (empty vector)'},{wt:'The complete promoter of your gene.',mut:'The transcription factor (TF) can no longer bind.',none:'Shows the background of the vector.'}]],
+draw(p){const a=seg(p,.1,.6);if(C.pr=='none'){cassette(205,200,1.08);txt('No promoter in this control',205,270,{b:1})}else if(a<1){g.save();g.beginPath();g.rect(190,0,230,420);g.clip();cassette(205,200,1.08);g.restore();g.save();g.translate(0,(a-1)*110);g.beginPath();g.rect(0,0,190,420);g.clip();cassette(205,200,1.08);g.restore()}else cassette(205,200,1.08);txt('start of transcription',240,142,{z:13});fade(seg(p,.65,.9),()=>txt('Sequence to be tested  →  reporter gene',205,320,{b:1}))}},
+{nav:'Transfect',title:'Put the plasmids into cells',act:()=>['Transfect the cells with your test plasmid.','Add a small amount of a <b>control plasmid</b>. It makes '+R0()[2]+' from a constant promoter.'],why:'Only some cells take up DNA, and the number differs from dish to dish. The control plasmid enters the same cells, so it measures <b>how well the transfection worked</b>.',
+ch:[['tf','Do the cells contain the transcription factor?',{yes:'Yes',no:'No'},{yes:'A plasmid that expresses the TF is added too.',no:'These cells do not make the TF.'}]],
+draw(p){const a=seg(p,.1,.7);CE.forEach(([x,y])=>cell(x,y,46));[0,2,4].forEach((k,i)=>{const[x,y]=CE[k];ring(mix(60+i*130,x-10,a),mix(30,y-6,a),9,BLUE);ring(mix(100+i*130,x+13,a),mix(30,y+10,a),7,'#c2410c');if(C.tf=='yes')blob(x+2+wob(i,1),y-14,7,PURP,'',{al:seg(p,.7,.9)})});txt('Blue: test plasmid   Orange: control plasmid',210,375,{z:13});if(C.tf=='yes')txt('Purple: transcription factor',210,396,{z:13,f:'#6d28d9'})}},
+{nav:'Expression',title:'Let the cells express the reporter',act:['Grow the cells for 24–48 hours.','The cells transcribe the reporter gene and translate the mRNA into protein.'],why:'If the TF binds its site, it helps RNA polymerase II to start. <b>More transcription → more mRNA → more reporter protein.</b>',
+draw(p){cassette(205,140,1.05);const k=act(),x=205-112*1.05;if(C.tf=='yes')blob(C.pr=='wt'?x:x-10+wob(1,8),mix(40,C.pr=='wt'?108:60,seg(p,.05,.3)),20,PURP,'TF',{z:12});if(C.pr!='none'){const m=(p*2.2)%1;blob(mix(170,370,k>.5?m:seg(p,.3,1)*.9),132,17,'#86efac','Pol II',{z:11})}const n=Math.round(k*8);for(let i=0;i<n;i++)fade(seg(p,.2+i*.06,.4+i*.06),()=>{const y=205+(i%4)*16;wave(40+Math.floor(i/4)*175,170+Math.floor(i/4)*175,y,RED,{a:2.5,w:6,lw:2.5})});for(let i=0;i<Math.round(k*12);i++)blob(50+(i%6)*62+wob(i,2),305+Math.floor(i/6)*34,10,R0()[4],'',{al:seg(p,.45+i*.03,.6+i*.03)});txt('mRNA',210,190,{z:13,f:RED,b:1});txt(R0()[1]+' protein',210,280,{z:13,b:1});txt(k>.5?'Strong expression':k>.1?'Low, basal expression':'Almost no expression',210,390,{b:1,al:seg(p,.8,.95)})}},
+{nav:'Measure',title:'Measure the reporter',act:()=>({luc:['Lyse the cells. Add <b>luciferin, ATP and Mg²⁺</b> and measure the light from firefly luciferase.','Stop that reaction, add coelenterazine and measure the light from Renilla luciferase.'],gfp:['Shine <b>blue light</b> on the living cells.','Measure the green light with a fluorescence microscope or plate reader, or cell by cell with a flow cytometer.','Measure the red control in the same cells.'],lac:['<b>To see where:</b> fix the cells and add X-gal. Cells with the enzyme turn blue.','<b>To measure how much:</b> lyse the cells and add ONPG. The enzyme makes a yellow product.','Measure the control reporter in the same lysate.']}[C.rp]),
+why:()=>({luc:'Firefly luciferase uses ATP and oxygen to oxidise luciferin, and gives out <b>yellow-green light</b>. Renilla luciferase uses a different substrate and gives blue light, so both can be measured in one tube. Cells make almost no light themselves, so the background is very low.',gfp:'GFP comes from a jellyfish. It absorbs blue light and gives out <b>green light</b>. No substrate is added, so the <b>same living cells</b> can be followed for hours. Cells have some fluorescence of their own, so GFP is usually less sensitive than luciferase.',lac:'β-galactosidase is a bacterial enzyme. One enzyme molecule changes many substrate molecules, so the <b>colour builds up</b>. X-gal gives an insoluble blue colour that stays in the cell. ONPG gives a soluble yellow colour that is read at 420 nm.'}[C.rp]),
+draw(p){C.rp=='luc'?mLuc(p):C.rp=='gfp'?mGfp(p):mLac(p)}},
+{nav:'Result',title:'Compare the promoters',act:()=>['Divide the test signal by the control signal for each dish ('+R0()[3]+').','Compare with the empty vector and with the other versions.'],why:'The ratio removes differences in transfection and cell number. What is left is the <b>activity of the promoter</b>.',
+draw(p){const R=[['Empty\nvector','none','yes'],['Mutant site\n+ TF','mut','yes'],['Wild type\nno TF','wt','no'],['Wild type\n+ TF','wt','yes']],a=seg(p,.1,.7),Y=v=>310-v*210;for(const v of[0,.5,1]){line(60,Y(v),400,Y(v),v?'#dbe3ec':'#94a3b8',1);txt((v*2).toFixed(1),50,Y(v),{c:'right',z:12,f:GREY})}txt(R0()[3],60,52,{c:'left',z:13,f:GREY});const me=C.pr=='none'?0:C.pr=='mut'?1:C.tf=='no'?2:3;R.forEach(([n,q,t],i)=>{const v=ACT(q,t),x=105+i*84,h=Math.max(1,v*210*a),r=Math.min(4,h);g.fillStyle=i==me?BLUE:'#a9b8cb';g.beginPath();g.roundRect(x-24,310-h,48,h,[r,r,0,0]);g.fill();txt((v*2).toFixed(2),x,298-h,{b:i==me});txt(n,x,336,{z:12,b:i==me})});txt('Blue: your experiment',210,385,{b:1})}}];
+function result(){if(C.pr=='none')return['<b>Background only.</b> Without a promoter, the reporter protein is hardly made. All other values are compared with this one.'];if(C.pr=='mut')return[C.tf=='yes'?'<b>Low activity, although the TF is present.</b> With its site mutated, the TF cannot act. Compared with the wild type, this shows that the <b>site</b> matters.':'<b>Low, basal activity.</b> Neither the TF nor its site is available. The core promoter alone gives this level.'];return C.tf=='yes'?['<b>High activity:</b> about five times the level without the TF. The TF activates this promoter.','To show that it acts through its site, go to step 1 and mutate the site.']:['<b>Only basal activity.</b> The promoter is complete, but these cells lack the TF. The same DNA can be active in one cell type and quiet in another.']}
+const QZ=[["Why does the reporter vector lack a promoter?",["To make the plasmid smaller","So that expression depends on the cloned sequence","To stop translation"],1,"Any strong signal must then come from the sequence you inserted."],
+["What is the control (second) reporter plasmid for?",["To correct for transfection efficiency","To activate the firefly gene","To kill untransfected cells"],0,"It has a constant promoter and enters the same cells."],
+["Deleting a sequence makes reporter activity rise three-fold. The sequence is probably…",["an enhancer","a TATA box","a silencer"],2,"Removing a repressing element increases expression."],
+["You want to watch a gene switch on in the same living embryo for many hours. The best reporter is…",["<i>lacZ</i> with X-gal","GFP","CAT"],1,"GFP needs no added substrate and the cells stay alive. X-gal staining is normally done on fixed tissue."],
+["To test whether a microRNA lowers the expression of a gene, you place…",["the gene's promoter before the reporter","an enhancer before the reporter","the gene's 3′ UTR after the reporter"],2,"Most animal microRNAs bind sites in the 3′ UTR of the mRNA."],
+["What does firefly luciferase need to make light?",["Luciferin, ATP, Mg²⁺ and oxygen","X-gal and water","Blue light only"],0,"GFP needs blue light instead, and no substrate."]];
+const E={enh:['Enhancer',1],sil:['Silencer',1],gc:['GC box',1],tata:['TATA box',1]};
+$('el').innerHTML=Object.entries(E).map(([k,v])=>`<button data-k="${k}" aria-pressed="true">${v[0]}</button>`).join('');
+const pa=()=>{let v=.12;if(E.gc[1])v*=2.5;if(E.tata[1])v*=4;if(E.enh[1])v*=E.tata[1]||E.gc[1]?5:1.2;if(E.sil[1])v*=.4;return v};
+const v1=view('v1',460,400,()=>{line(20,55,440,55,INK,3);const X={enh:58,sil:138,gc:205,tata:265},W={enh:70,sil:66,gc:52,tata:56},F={enh:'#bbf7d0',sil:'#fecaca',gc:'#ddd6fe',tata:'#bfdbfe'};for(const k in E){if(E[k][1]){rr(X[k]-W[k]/2,40,W[k],30,4,F[k],'#475569');txt(E[k][0],X[k],55,{z:12,nohalo:1})}else txt('Δ',X[k],38,{z:15,f:'#b91c1c',b:1})}arrow(306,40,306,20);arrow(306,20,332,20);rr(318,38,110,34,4,'#fde68a','#b45309');txt('Luciferase',373,55,{b:1,z:13,nohalo:1});
+ const t=+$('t1').value/50,v=pa(),P=[['Firefly light\n(raw, thousands)',v*t*10,60,60],['Renilla light\n(raw, thousands)',5*t,10,200],['Firefly ÷ Renilla\n(corrected)',v*2,7,340]];P.forEach(([n,q,mx,x],i)=>{const h=Math.max(1,Math.min(1,q/mx)*200),r=Math.min(4,h);line(x-5,335,x+95,335,'#94a3b8',1);g.fillStyle=i==2?BLUE:'#a9b8cb';g.beginPath();g.roundRect(x+20,335-h,50,h,[r,r,0,0]);g.fill();txt(q.toFixed(q<10?2:1),x+45,323-h,{b:1});txt(n,x+45,362,{z:12.5})})});
+function rd(){const v=pa(),off=Object.keys(E).filter(k=>!E[k][1]);$('kv').textContent=$('t1').value+'%';$('msg').innerHTML=(!off.length?'<b>Complete promoter.</b> All other versions are compared with this one.':off.length>1?'Several elements are missing. To see what one element does, remove only that one.':{enh:'<b>Without the enhancer</b> activity falls: this element activates transcription. An enhancer can work in either direction and from a distance.',sil:'<b>Without the silencer</b> activity rises: this element represses transcription.',gc:'<b>Without the GC box</b> activity falls. It is a binding site for the factor Sp1.',tata:'<b>Without the TATA box</b> activity falls strongly. TBP binds here and positions RNA polymerase II.'}[off[0]])+' Moving the slider changes the two raw signals, but <b>not the ratio</b>.';v1()}
+$('el').onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;E[k][1]^=1;b.setAttribute('aria-pressed',!!E[k][1]);rd()};$('t1').oninput=rd;rd();
+/* Choose a reporter */
+const RO=['Luciferase','GFP','lacZ','GUS','SEAP'],RQ=[['You must measure small changes in promoter activity in hundreds of small wells.',0,'Luciferase is very sensitive, has low background and gives numbers quickly.'],['You want to follow gene activity in the same living worm from hour to hour.',1,'GFP needs no added substrate, so the worm stays alive.'],['You want a lasting blue stain that shows which organs of a fixed mouse embryo use a gene.',2,'β-galactosidase with X-gal gives an insoluble blue colour in the cells that use the gene.'],['You want to know whether a promoter works in the roots or the leaves of a plant.',3,'GUS is the classic plant reporter. It gives a blue stain, and most plants have little GUS activity of their own.'],['You want to measure the same dish of cells every day without breaking the cells.',4,'SEAP is secreted, so you test a little of the culture medium each day.']];let rq=0;
+$('ro').innerHTML=RO.map((o,i)=>`<button data-v="${i}">${o}</button>`).join('');
+function rs(){$('rt').innerHTML='<b>'+(rq+1)+' of '+RQ.length+'.</b> '+RQ[rq][0];pressed($('ro'),null);$('rm').textContent='Think: do you need to know how much, where or when?'}
+$('ro').onclick=e=>{const b=e.target.closest('button');if(!b)return;pressed($('ro'),b);$('rm').innerHTML=+b.dataset.v==RQ[rq][1]?'<b>Good choice.</b> '+RQ[rq][2]:'<b>There is a better choice.</b> Look at the table below and try again.'};
+$('rn').onclick=()=>{rq=(rq+1)%RQ.length;rs()};rs();
+/* ---------- Controls ---------- */
+const LAST=STEPS.length-1,C0={...C};let cur=0,p=0,auto=false,hold=0,held=false;
+const val=v=>typeof v=='function'?v():v,dur=()=>STEPS[cur].dur||6;
+function info(){const s=STEPS[cur];let h=`<h2>${cur+1}. ${s.title}</h2><h3>What happens</h3><ul>${val(s.act).map(x=>`<li>${x}</li>`).join('')}</ul><h3>The principle</h3><p>${val(s.why)}</p>`;
+ for(const[k,q,o,m]of s.ch||[])h+=`<div class="choice"><b>${q}</b><div class="row">${Object.entries(o).map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${C[k]==v}">${t}</button>`).join('')}</div><p style="margin-top:8px">${m[C[k]]}</p></div>`;
+ if(cur==LAST){h+=`<h3>What your result means</h3><ul>${result().map(x=>`<li>${x}</li>`).join('')}</ul>`;if(Object.keys(C).some(k=>C[k]!=C0[k]))h+='<div class="row"><button id="reset" class="go">Reset the experiment</button></div>'}
+ $('info').innerHTML=h;cv.setAttribute('aria-label','Animation: '+s.title);
+ [...$('nav').children].forEach((b,i)=>i==cur?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ $('back').disabled=cur==0;$('next').disabled=cur==LAST}
+// The first step waits for a click before anything moves
+function setHeld(v){held=v;$('next').textContent=v?START:'Next step';$('replay').disabled=v}
+function go(i,run=auto){cur=i;setHeld(i==0&&!run);p=still&&!held?1:0;hold=0;info();if(still)frame()}
+function setAuto(v){auto=v;$('auto').setAttribute('aria-pressed',v);$('auto').textContent=v?'Pause':'Play all'}
+$('nav').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}">${i+1}. ${s.nav}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){setAuto(false);go(+b.dataset.i)}};
+$('back').onclick=()=>{setAuto(false);go(cur-1)};$('next').onclick=()=>{if(held){go(0,true);return}setAuto(false);go(cur+1)};$('replay').onclick=()=>go(cur,true);if(still)$('auto').hidden=true;
+$('auto').onclick=()=>{setAuto(!auto);if(auto&&(held||cur==LAST&&p>=1))go(0)};
+$('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='reset'){Object.assign(C,C0);go(0);return}
+ C[b.dataset.k]=b.dataset.v;go(cur,true);$('info').querySelector(`[data-k=${b.dataset.k}][data-v=${b.dataset.v}]`).focus()};
+function frame(){const w=cv.clientWidth,r=Math.min(3,devicePixelRatio||1),W=Math.round(w*r);if(!W)return;if(cv.width!=W||cv.height!=W){cv.width=W;cv.height=W}
+ g.setTransform(W/420,0,0,W/420,0,0);g.clearRect(0,0,420,420);STEPS[cur].draw(p);$('bar').style.width=p*100+'%'}
+let last=0;
+function loop(t){const dt=Math.min(.1,(t-last)/1000);last=t;T+=dt;if(!held)p=Math.min(1,p+dt/dur());
+ if(auto&&p>=1){hold+=dt;if(hold>5){if(cur<LAST)go(cur+1);else setAuto(false)}}frame();requestAnimationFrame(loop)}
+/* ---------- Questions ---------- */
+const ans=[];
+$('quiz').innerHTML=QZ.map((q,i)=>`<div class="q"><p>${i+1}. ${q[0]}</p><div class="row">${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join('')}</div><p id="fb${i}" aria-live="polite"></p></div>`).join('');
+$('quiz').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.q,ok=+b.dataset.o==QZ[i][2];if(ans[i]===undefined)ans[i]=ok;
+ for(const x of b.parentNode.children)x.className='';b.className=ok?'right':'wrong';$('fb'+i).textContent=ok?'Correct. '+QZ[i][3]:'Not quite; try again.';
+ const n=ans.filter(x=>x!==undefined).length;$('score').textContent=n<QZ.length?`${n} of ${QZ.length} answered.`:`First-try score: ${ans.filter(Boolean).length} of ${QZ.length}.`};
+go(0);views.forEach(f=>f());
+if(still)addEventListener('resize',frame);else requestAnimationFrame(t=>{last=t;loop(t)});
+</script>
+</body>
+</html>

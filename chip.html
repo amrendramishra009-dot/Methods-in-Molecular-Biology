@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chromatin Immunoprecipitation (ChIP): Interactive Theory</title>
+<style>
+:root{--bg:#f3f6fa;--panel:#fff;--elev:#e9eff6;--line:#c2cddb;--text:#14213a;--muted:#46556b;--teal:#0f766e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+main,header,footer{max-width:1120px;margin:0 auto}
+header a{color:var(--teal);font-size:.92rem}
+h1{font-size:1.5rem}h2{font-size:1.2rem;margin-bottom:8px}h3{font-size:.95rem;margin:14px 0 4px;color:var(--teal)}
+p,li{color:var(--muted)}ul{padding-left:20px}li{margin:3px 0}b{color:var(--text)}
+button,select{font:inherit;color:var(--text);background:var(--elev);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--teal)}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true],button[aria-current=step],.go{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#nav button{padding:6px 11px;font-size:.88rem}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+canvas{display:block;width:100%;margin:0 auto;background:#fbfdff;border:1px solid var(--line);border-radius:10px}
+#cv{max-width:500px;aspect-ratio:1}
+.bar{height:4px;background:var(--elev);border-radius:2px;margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--teal);border-radius:2px}
+.note{border-left:3px solid var(--teal);padding-left:12px;margin-top:12px;color:var(--text)}
+.choice{background:var(--elev);border-radius:8px;padding:12px;margin-top:14px}.choice .row{margin:8px 0 0}.choice button{background:var(--panel);text-align:left}
+.choice button[aria-pressed=true]{background:var(--teal)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td{color:var(--muted)}td:first-child{color:var(--text)}
+.q{border-top:1px solid var(--line);padding:12px 0}.q p:first-child{color:var(--text)}
+.q .right{background:#dcfce7;border-color:#16a34a}.q .wrong{background:#ffe4e6;border-color:#e11d48}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer}details p{margin-top:8px}
+footer{padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.9rem;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}.two .panel{margin-bottom:0}.two{margin-bottom:16px}
+.tool{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+label{display:block;color:var(--text);font-size:.95rem;margin:8px 0}input[type=range]{width:100%;accent-color:var(--teal);display:block;margin-top:4px}
+input[type=number]{font:inherit;width:100%;padding:7px 10px;border:1px solid #7a8aa0;border-radius:8px;background:#fff;color:var(--text)}
+.seq{font:600 .95rem/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:var(--text)}
+@media(max-width:820px){.grid,.tool{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← All methods</a>
+  <h1>Chromatin Immunoprecipitation (ChIP)</h1>
+  <p>Shows where a protein sits on the genome inside living cells. Proteins are fixed to their DNA, an antibody pulls down one protein, and the DNA that comes with it is identified.</p>
+  <nav class="row" id="nav" aria-label="Steps"></nav>
+</header>
+<main>
+  <div class="grid">
+    <div class="panel">
+      <canvas id="cv" role="img" aria-label="Animation of this step"></canvas>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="row"><button id="back">Back</button><button id="replay">Replay</button><button id="next" class="go">Next step</button><button id="auto" aria-pressed="false">Play all</button></div>
+    </div>
+    <div class="panel" id="info" aria-live="polite"></div>
+  </div>
+  <div class="panel">
+<h2>Try it: calculate percent of input</h2>
+<div class="tool"><canvas id="v1" role="img" aria-label="Bar chart of percent input"></canvas>
+<div><p>In qPCR, a <b>lower</b> Ct means <b>more</b> DNA. Each cycle is a two-fold difference. Change the Ct values and see the result.</p>
+<label>Input Ct (1% of the chromatin): <b id="k1"></b><input type="range" id="t1" min="20" max="32" step="0.5" value="25"></label><label>Specific antibody Ct: <b id="k2"></b><input type="range" id="t2" min="20" max="36" step="0.5" value="26"></label><label>IgG Ct: <b id="k3"></b><input type="range" id="t3" min="20" max="36" step="0.5" value="32"></label>
+<p id="msg" class="note" aria-live="polite"></p><p style="margin-top:10px"><b>% input = 1% × 2<sup>(Ct input − Ct IP)</sup></b></p><p style="font-size:.88rem">This assumes that the PCR doubles the DNA in every cycle.</p></div></div>
+  </div>
+  <div class="panel tw"><h2>Two ways to break chromatin</h2><table><tr><th></th><th>Sonication</th><th>MNase digestion</th></tr><tr><td>How it breaks DNA</td><td>Ultrasound; physical force</td><td>An enzyme that cuts linker DNA</td></tr><tr><td>Where it cuts</td><td>Nearly at random, with some preference for open chromatin</td><td>Between nucleosomes, with some preference for AT-rich DNA</td></tr><tr><td>Fragment size</td><td>About 200–500 bp</td><td>About 150 bp (one nucleosome) or multiples of it</td></tr><tr><td>Cross-linking</td><td>Normally used with formaldehyde (X-ChIP)</td><td>Used without formaldehyde for histones (native ChIP, N-ChIP), or with it</td></tr><tr><td>Best suited to</td><td>Transcription factors and histones</td><td>Histones and histone marks; also some factors, if the digestion is gentle</td></tr><tr><td>Main problem</td><td>Heat and foam can damage proteins, so it is done in short bursts on ice</td><td>Too much enzyme can destroy linker DNA and lose factors bound there</td></tr></table>
+  </div>
+  <div class="panel tw"><h2>The three main controls</h2><table><tr><th>Control</th><th>What it tells you</th></tr><tr><td>Input</td><td>How much of each DNA region was present at the start</td></tr><tr><td>Normal IgG</td><td>How much chromatin sticks without a specific antibody</td></tr><tr><td>Negative control region</td><td>A region where the protein should not bind; the signal should be low</td></tr></table><details style="margin-top:10px"><summary>Extra (optional)</summary><p style="margin-top:6px">A known binding site, or an antibody to histone H3, shows that the experiment worked. Cells without the protein are the strongest test of the antibody.</p></details></div>
+  <div class="panel tw"><h2>ChIP-qPCR or ChIP-seq?</h2><table><tr><th></th><th>ChIP-qPCR</th><th>ChIP-seq</th></tr><tr><td>Question</td><td>Is the protein at this site?</td><td>Where in the genome is the protein?</td></tr><tr><td>Regions tested</td><td>A few, chosen by you</td><td>The whole genome</td></tr><tr><td>You need to know the site first</td><td>Yes</td><td>No</td></tr><tr><td>Usual comparison</td><td>Percent of input, and IgG</td><td>Input</td></tr><tr><td>Result</td><td>A bar chart</td><td>Peaks on a genome map</td></tr></table></div>
+  <div class="panel tw"><h2>Extra reading (optional)</h2><details style="margin-top:10px"><summary><b>Newer methods: CUT&amp;RUN and CUT&amp;Tag</b></summary><div style="margin-top:6px"><p>An antibody guides an enzyme to the protein, and the enzyme cuts the DNA beside it. These methods usually need fewer cells than ChIP-seq and give less background.</p></div></details>
+  </div>
+  <div class="panel tw"><h2>How to read the result</h2><table><tr><th>What you see</th><th>What it means</th></tr><tr><td>High signal at the target site, low signal at a control region</td><td>The protein occupies the target site in these cells</td></tr><tr><td>The same low signal with IgG and with the specific antibody</td><td>No enrichment: the protein is not there, or the antibody does not work in ChIP</td></tr><tr><td>High signal everywhere, also with IgG</td><td>High background, from poor washing or too much chromatin</td></tr><tr><td>A sharp peak in ChIP-seq</td><td>A protein bound at one site, such as a transcription factor</td></tr><tr><td>A broad region of signal in ChIP-seq</td><td>Often a histone mark that covers a whole gene or domain</td></tr></table></div>
+  <div class="two">
+    <div class="panel"><h2>Applications</h2><ul><li>Finding the targets of a transcription factor in living cells</li><li>Mapping histone marks, such as H3K4me3 at active promoters and H3K27me3 at silent genes</li><li>Comparing binding between tissues, or before and after a hormone or drug</li><li>ChIP-seq maps binding across the whole genome</li></ul></div>
+    <div class="panel"><h2>Limitations</h2><ul><li>It depends on an antibody that recognises the fixed protein</li><li>It gives an average over many thousands to millions of cells</li><li>Resolution is limited by fragment size, usually about 150–500 bp</li><li>Some proteins cross-link poorly to DNA and may be missed</li><li>It shows that a protein is present, not that it controls the gene (a reporter assay or a knockout tests function)</li><li>A protein may be fixed to DNA indirectly, through another protein</li></ul></div>
+  </div>
+  <div class="panel"><h2>Exam-style questions</h2><h3>Multiple choice</h3><div id="quiz"></div><p id="score" class="note" aria-live="polite">Choose an answer to begin.</p>
+  <h3 style="margin-top:20px">Written answers</h3><p style="margin-bottom:8px">Write your own answer first, then open the model answer.</p><details><summary>Outline the steps of ChIP and give the reason for each.</summary><p>Formaldehyde cross-links DNA-bound proteins, both histones and transcription factors, to DNA in living cells. This freezes the interactions. Sonication (random breaks) or micrococcal nuclease (cuts linker DNA) breaks chromatin into short pieces, about 150–500 bp, so the position can be found. An antibody to the protein pulls down that protein with its DNA. Protein A/G beads capture the antibody. Washes of increasing strength (low salt, high salt, LiCl, then TE) remove chromatin that is not specifically held. Heating at 65 °C reverses the cross-links, and proteinase K then digests the proteins. The purified DNA is measured by qPCR at chosen sites, or sequenced to cover the whole genome.</p></details><details><summary>Why is the input sample needed?</summary><p>Input is chromatin set aside before the antibody is added. It shows how much of each DNA region was present at the start. It corrects for differences in the amount of chromatin, shearing and PCR efficiency. Results are therefore given as percent of input, or as enrichment over input.</p></details><details><summary>EMSA shows that protein X binds a promoter sequence, but ChIP shows no enrichment there. Give possible reasons.</summary><p>In the cell the site may be hidden by nucleosomes or by DNA methylation. The protein may be absent, inactive or outside the nucleus in this cell type. There may also be a technical reason: the antibody may not recognise the fixed protein, or cross-linking may be inefficient. EMSA shows that binding is possible; ChIP asks whether it happens in the cell.</p></details></div>
+</main>
+<footer>© 2026 Dr. Amrendra Mishra, GITAM University<br>Simplified teaching model. Results shown are typical examples, not measurements.</footer>
+<script>
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)').matches,PI=Math.PI;
+const cv=$('cv');let g=cv.getContext('2d'),T=0;
+const INK='#14213a',GREY='#64748b',BLUE='#2563eb',RED='#dc2626',GREEN='#15803d',PURP='#8b5cf6',PINK='#f472b6',SKY='#38bdf8',GOLD='#f59e0b';
+/* ---------- Drawing helpers (420 x 420 units) ---------- */
+const seg=(p,a,b)=>{const x=Math.min(1,Math.max(0,(p-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,wob=(i,a=3)=>still?0:a*Math.sin(T*1.4+i*2.1);
+const rnd=s=>{let a=s*7919+13;return()=>{a=(a*16807+11)%2147483647;return a/2147483647}};
+const fade=(al,f)=>{if(al<=0)return;g.save();g.globalAlpha*=al;f();g.restore()};
+const at=(x,y,r,f)=>{g.save();g.translate(x,y);g.rotate(r);f();g.restore()};
+function txt(s,x,y,o={}){fade(o.al??1,()=>{g.font=`${o.b?'700':'500'} ${o.z||14}px -apple-system,"Segoe UI",Roboto,sans-serif`;g.textAlign=o.c||'center';g.textBaseline='middle';const L=String(s).split('\n'),h=(o.z||14)*1.2;L.forEach((l,i)=>{const yy=y+(i-(L.length-1)/2)*h;if(!o.nohalo){g.strokeStyle=o.halo||'#fbfdff';g.lineWidth=4;g.lineJoin='round';g.strokeText(l,x,yy)}g.fillStyle=o.f||INK;g.fillText(l,x,yy)})})}
+function line(x1,y1,x2,y2,c=INK,w=2,d){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.setLineDash(d||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c=INK,w=2){line(x1,y1,x2,y2,c,w);const a=Math.atan2(y2-y1,x2-x1);g.fillStyle=c;g.beginPath();g.moveTo(x2+3*Math.cos(a),y2+3*Math.sin(a));g.lineTo(x2-8*Math.cos(a-.45),y2-8*Math.sin(a-.45));g.lineTo(x2-8*Math.cos(a+.45),y2-8*Math.sin(a+.45));g.fill()}
+function rr(x,y,w,h,r,f,s,lw=1.5){g.beginPath();g.roundRect(x,y,w,h,r);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function disc(x,y,r,f,s,lw=1.5){g.beginPath();g.arc(x,y,Math.max(0,r),0,7);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function helix(x0,x1,y,o={}){const a=o.a||8,w=o.w||38,c1=o.c1||BLUE,c2=o.c2||RED,k=2*PI/w,ph=o.ph||0;fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=6)line(x,y+a*Math.sin((x+ph)*k),x,y-a*Math.sin((x+ph)*k),'#94a3b8',1.3);for(const[c,s]of[[c1,1],[c2,-1]]){g.strokeStyle=c;g.lineWidth=o.lw||3;g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+s*a*Math.sin((x+ph)*k));g.stroke()}})}
+function duplex(x0,x1,y,o={}){fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=8)line(x,y,x,y+10,'#94a3b8',1.5);line(x0,y,x1,y,o.c1||BLUE,3.5);line(x0,y+10,x1,y+10,o.c2||BLUE,3.5)})}
+function wave(x0,x1,y,c,o={}){g.strokeStyle=c;g.lineWidth=o.lw||3;g.lineCap='round';g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+(o.a??4)*Math.sin((x-x0)/(o.w||9)));g.stroke()}
+const shade=(c,k)=>{const n=parseInt(c.slice(1),16);return'#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*k).toString(16).padStart(2,'0')).join('')};
+function blob(x,y,r,c,l,o={}){fade(o.al??1,()=>{const P=[[-.45,-.2,.62],[.4,-.3,.6],[.45,.28,.55],[-.35,.35,.58],[0,0,.75]];for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r+1.6,shade(c,.62));for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r,c);if(l)txt(l,x,y,{b:1,z:o.z||14,f:o.f||INK,nohalo:1})})}
+function ab(x,y,r=0,c='#16a34a',s=1){at(x,y,r,()=>{g.scale(s,s);const d=shade(c,.65);for(const q of[-1,1]){line(q*3,24,q*3,0,d,5);line(q*3,0,q*15,-17,d,5);line(q*10,2,q*20,-12,d,4);line(q*3,24,q*3,0,c,3);line(q*3,0,q*15,-17,c,3);line(q*10,2,q*20,-12,c,2)}})}
+function bead(x,y,r,l){const G=g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);G.addColorStop(0,'#f1f5f9');G.addColorStop(1,'#8391a5');disc(x,y,r,G,'#56657a');if(l)txt(l,x,y,{z:12,nohalo:1,b:1})}
+function star(x,y,r=8,c='#ea580c'){g.fillStyle=c;g.beginPath();for(let i=0;i<10;i++){const q=i%2?r*.45:r,a=i*PI/5-PI/2;g.lineTo(x+q*Math.cos(a),y+q*Math.sin(a))}g.fill()}
+function pac(x,y,r,c='#65a30d',dir=0){const m=still?.5:.25+.25*Math.abs(Math.sin(T*5));at(x,y,dir,()=>{g.fillStyle=c;g.strokeStyle=shade(c,.6);g.lineWidth=1.5;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,m,2*PI-m);g.closePath();g.fill();g.stroke()})}
+function gel(x,y,w,h,xs,o={}){const G=g.createLinearGradient(0,y,0,y+h);G.addColorStop(0,'#e3e6ea');G.addColorStop(1,'#eef0f3');g.fillStyle=G;g.fillRect(x,y,w,h);g.strokeStyle='#94a3b8';g.lineWidth=1.5;g.strokeRect(x,y,w,h);if(!o.nowell)for(const a of xs)rr(a-(o.lw||16),y+5,2*(o.lw||16),6,1,'#b6bfca')}
+function band(x,y,w,h,al=1){if(al<=.01)return;g.save();g.globalAlpha*=Math.min(1,al);g.shadowColor='#1b2230';g.shadowBlur=h;g.fillStyle='#1b2230';g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,h/2);g.fill();g.restore()}
+function smear(x,y0,y1,w,al,pk=.5){if(al<=0||y1<=y0)return;g.save();g.globalAlpha*=al;const G=g.createLinearGradient(0,y0,0,y1);G.addColorStop(0,'#1b223000');G.addColorStop(pk,'#1b2230');G.addColorStop(1,'#1b223000');g.fillStyle=G;g.fillRect(x-w/2,y0,w,y1-y0);g.restore()}
+function brack(x,y0,y1,c=INK){line(x,y0,x+7,y0,c);line(x+7,y0,x+7,y1,c);line(x,y1,x+7,y1,c)}
+/* Extra canvases for the "try it" tools */
+const views=[];
+function view(id,W,H,draw){const c=$(id);c.style.aspectRatio=W+'/'+H;const r=()=>{const w=c.clientWidth,k=Math.min(3,devicePixelRatio||1);if(!w)return;c.width=Math.round(w*k);c.height=Math.round(w*k*H/W);const old=g;g=c.getContext('2d');g.setTransform(c.width/W,0,0,c.width/W,0,0);draw();g=old};views.push(r);return r}
+addEventListener('resize',()=>views.forEach(f=>f()));
+const pressed=(box,b)=>[...box.children].forEach(x=>x.setAttribute('aria-pressed',x==b));
+
+/* ---------- This technique ---------- */
+const START='Fix the cells',C={cut:'son',son:'ok',ab:'tf',wash:'ok'};
+const TFc='#2dd4bf',NX=[60,135,285,360];
+const nuc=(x,y,s=1)=>at(x,y,0,()=>{g.scale(s,s);for(let i=0;i<3;i++){const G=g.createLinearGradient(0,-26,0,26);G.addColorStop(0,'#ddd0fb');G.addColorStop(1,'#a78bfa');g.fillStyle=G;g.strokeStyle='#6d28d9';g.lineWidth=1.5;g.beginPath();g.ellipse(-10+i*10,0,9,26,.2,0,7);g.fill();g.stroke()}for(let i=0;i<2;i++){g.strokeStyle='#4c1d95';g.lineWidth=2.5;g.beginPath();g.ellipse(-5+i*11,0,6,29,.2,-1.7,1.7);g.stroke()}});
+const strand=(x0,x1,y)=>helix(x0,x1,y,{a:5,w:26,c1:'#6d28d9',c2:'#a78bfa',lw:2.2});
+const cross=(x,y,al)=>fade(al,()=>{for(const q of[-10,0,10])line(x+q-4,y+16,x+q+4,y+24,RED,2.5),line(x+q+4,y+16,x+q-4,y+24,RED,2.5)});
+const frag=(x,y,tf,big)=>{const w=big?95:46;strand(x-w,x+w,y);if(big){nuc(x-65,y,.62);nuc(x+65,y,.62)}if(tf)blob(x,y-4,17,TFc,'TF',{z:12});else nuc(x,y,.72)};
+const FR=[[90,115,1],[212,104,0],[335,122,1],[88,222,0],[212,245,1],[335,228,0],[90,325,0],[212,340,0],[335,330,0]],BG=[[108,120,1],[312,120,0],[108,235,0],[312,235,1],[205,340,0]];
+const frs=()=>C.son=='low'?BG:FR,big=()=>C.son=='low';
+const SITE=x=>{const w=big()?95:27;return Math.exp(-(((x-225)/w)**2))};
+const STEPS=[
+{nav:'Cross-link',title:'Fix proteins to DNA in living cells',act:['Add formaldehyde (about 1%) to living cells for about 10 minutes.','Stop the reaction with glycine.'],why:'Formaldehyde makes short covalent links between DNA and the proteins in close contact with it: <b>histones as well as transcription factors</b>. It also links proteins to each other. This takes a <b>snapshot</b> of what is bound in the cell at that moment. The links can be reversed later by heat. Not every protein is fixed equally well: some transcription factors cross-link poorly.</p><p style="margin-top:8px">So cross-linking is <b>not</b> what makes ChIP specific. The <b>antibody</b> does that in step 3, by choosing one protein from everything that was fixed.',
+draw(p){strand(10,410,200);NX.forEach(x=>nuc(x,200));blob(210,196,24,TFc,'TF');const a=seg(p,.1,.55);for(let i=0;i<14;i++)disc(25+i*28+wob(i),mix(40+(i%3)*14,175+(i%4)*14,a),4,'#fb7185','#9f1239',1);for(const x of[...NX,210])cross(x,196,seg(p,.55,.8));fade(seg(p,.6,.85),()=>{txt('nucleosome',62,262);txt('transcription factor (TF)',210,122,{b:1});arrow(210,132,210,162);txt('Red crosses: formaldehyde links\nHistones and the TF are both fixed to DNA',210,325,{f:'#b91c1c',b:1})})}},
+{nav:'Fragment',title:'Break the chromatin into pieces',act:['Lyse the cells and break the chromatin by <b>sonication</b> (ultrasound) or with <b>micrococcal nuclease (MNase)</b>.','Spin out the debris. Set aside a small part of the chromatin, often 1%, as the <b>input</b>. It never meets the antibody.'],why:'The antibody will bring down the whole piece of DNA that carries the protein. <b>Short pieces show the position accurately.</b> Long pieces also bring the neighbouring DNA.',
+ch:[['cut','How do you break the chromatin?',{son:'Sonication',mn:'MNase'},{son:'Physical force breaks the DNA at nearly random places.',mn:'The enzyme cuts the linker DNA between nucleosomes. It needs Ca²⁺ and is stopped with EGTA or EDTA.'}],['son','How far do you break the DNA?',{ok:'Short pieces',low:'Long pieces'},{ok:'About 200–500 bp by sonication. MNase can give single nucleosomes, about 150 bp.',low:'Several thousand bp. Each piece still carries many nucleosomes.'}]],
+draw(p){const a=seg(p,.3,.8);const mn=C.cut=='mn';if(!mn)for(let i=0;i<4;i++){const q=((p*5+i/4)%1);if(p<.6)fade((1-q)*.6,()=>{g.strokeStyle=SKY;g.lineWidth=2.5;g.beginPath();g.arc(210,20,q*330,.3,PI-.3);g.stroke()})}if(p<.6){if(mn)txt('MNase cuts between nucleosomes',210,40,{b:1});else{g.fillStyle='#94a3b8';g.fillRect(201,0,18,36);txt('ultrasound',270,22)}}if(a<1)fade(1-a,()=>frs().forEach(([x,y],i,L)=>{const n=L[i+1];if(n&&n[0]>x)line(mix(210,x,.8),y,mix(210,n[0],.8),n[1],'#a78bfa',4)}));frs().forEach(([x,y,t],i)=>frag(mix(210,x,.8+a*.2)+wob(i,2),y,t,big()));if(mn)fade(1-seg(p,.75,.9),()=>frs().forEach(([x,y],i,L)=>{const n=L[i+1];if(n&&n[0]>x){const e=seg(p,.05,.4);pac(mix(210,(x+n[0])/2,.8+a*.2),mix(y-60,(y+n[1])/2-8,e),10,'#f97316',PI/2)}}));txt(big()?'Long pieces carry a lot of neighbouring DNA':'Short pieces: good resolution',210,395,{b:1,al:seg(p,.8,.95)})}},
+{nav:'Antibody',title:'Add the antibody and capture it on beads',act:['Add an antibody to the protein you want to study and incubate in the cold, often overnight.','Add <b>magnetic beads coated with Protein A/G</b>. They bind the Fc stem of the antibody.','Set up a second tube with <b>normal IgG</b> as the negative control.'],
+why:'Histones and other proteins are fixed to DNA too, but the antibody recognises only its <b>epitope</b> on the <b>chosen protein</b>. This is the step that makes ChIP specific. The DNA is still fixed to the protein, so it <b>comes along</b>. An antibody to a histone mark would select nucleosomes instead.</p><p style="margin-top:8px">The antibody must still recognise its epitope after formaldehyde treatment. For this reason a “ChIP-grade” antibody is used.',
+ch:[['ab','Which antibody?',{tf:'Antibody to the TF',igg:'Normal IgG (negative control)'},{tf:'Recognises the transcription factor.',igg:'Has no target, so it measures background.'}]],dur:8,
+draw(p){const a=seg(p,.08,.4),b=seg(p,.5,.8),tf=C.ab=='tf';frs().forEach(([x,y,t],i)=>frag(x+wob(i,t&&tf?0:2),y,t,big()));if(tf)frs().forEach(([x,y,t])=>{if(t){fade(a,()=>ab(x,mix(y-120,y-46,a),PI,'#16a34a',.85));fade(b,()=>bead(x,mix(y-170,y-79,b),13))}});else for(let i=0;i<3;i++){const x=[150,275,150][i],y=[165,175,285][i];fade(a,()=>ab(x+wob(i,2),y,PI,'#94a3b8',.85));fade(b,()=>bead(x+wob(i,2),mix(y-120,y-33,b),13))}
+ txt(p<.48?(tf?'The antibody finds the TF':'Normal IgG finds no target'):'Protein A/G beads capture the antibody',210,378,{b:1});txt('Other chromatin is still in the tube',210,400,{z:13,f:GREY,al:seg(p,.85,.97)})}},
+{nav:'Wash',title:'Wash away the chromatin that is not held',act:['Hold the beads with a <b>magnet</b> and remove the liquid.','Wash with a series of cold buffers: <b>low salt → high salt → LiCl → TE</b>.','The antibody, the protein and its DNA stay on the beads.'],
+why:'Unwanted chromatin sticks weakly to beads and antibodies. <b>Low salt</b> removes loose chromatin. <b>High salt</b> (about 500 mM NaCl) breaks weak, charge-based contacts. <b>LiCl with detergent</b> removes proteins that still stick. <b>TE</b> removes the salt and detergent.</p><p style="margin-top:8px">The antibody holds its target strongly enough to survive, and the cross-links keep the protein on its DNA. This is why ChIP can use strong washes.',
+ch:[['wash','How well do you wash?',{ok:'All four washes',low:'One quick low-salt wash'},{ok:'The background chromatin is removed.',low:'Some unwanted chromatin stays on the beads and will be measured as well.'}]],dur:9,
+draw(p){const tf=C.ab=='tf',lw=C.wash=='low',B=lw?['Low salt']:['1. Low salt','2. High salt','3. LiCl + detergent','4. TE'],q=Math.min(.999,Math.max(0,(p-.08)/.77)),k=Math.floor(q*B.length);rr(8,70,12,125,3,'#ef4444','#7f1d1d');rr(8,195,12,125,3,'#cbd5e1','#64748b');txt('magnet',34,54,{z:12.5});let u=0;frs().forEach(([x,y,t],i)=>{const h=t&&tf;if(h){frag(x,y,1,big());ab(x,y-46,PI,'#16a34a',.85);bead(x,y-79,13);return}u++;const st=lw&&u<=2,out=st?0:seg(p,.1+u*.07,.3+u*.07);fade(1-out,()=>frag(x+out*110,y+out*45,t,big()))});if(!tf)for(let i=0;i<3;i++){const x=[150,275,150][i],y=[165,175,285][i];ab(x,y,PI,'#94a3b8',.85);bead(x,y-33,13)}
+ if(p>.05&&p<.88)for(let i=0;i<16;i++)fade(.6,()=>disc(35+(i*47+p*700)%365,75+(i*61)%270,3.5,['#38bdf8','#2563eb','#a78bfa','#5eead4'][k]));txt(p<.88?'Wash: '+B[k]:lw?'Unwanted chromatin is left behind':tf?'Only pieces that carry the TF remain':'IgG holds almost nothing',210,392,{b:1,z:15,f:p>=.88&&lw?'#b91c1c':INK})}},
+{nav:'Release DNA',title:'Reverse the links and purify the DNA',act:['Release the complexes from the beads with a buffer that contains SDS.','<b>Heat</b> at 65 °C with salt for several hours. This reverses the cross-links.','Add <b>proteinase K</b> to digest the proteins, and RNase A to digest RNA.','Purify the DNA with a column or by phenol extraction and ethanol precipitation.'],why:'The two treatments do different jobs. <b>Heat breaks the links</b> between protein and DNA, but the protein is still in the tube. <b>Proteinase K cuts the proteins (histones, TF and antibody) into small peptides</b>, which are then washed away. Leftover protein would make purification poor and could block the PCR.</p><p style="margin-top:8px">The question is now simple: <b>which DNA sequences are in the tube?</b> The input is treated in the same way so that the two can be compared.',
+draw(p){const heat=seg(p,.05,.3),cut=seg(p,.42,.72),n=C.ab=='tf'?(big()?2:3):1,L=[[115,172],[305,188],[115,290],[305,306]];for(let i=0;i<n;i++){const[x,y]=L[i],w=big()?85:42,py=y-4-heat*34;strand(x-w,x+w,y);const E=[C.ab=='tf'?[x,TFc,'TF',18]:[x,'#a78bfa','',16]];if(big())E.push([x-55,'#a78bfa','',14],[x+55,'#a78bfa','',14]);for(const[ex,c,t,r]of E){blob(ex,py,r,c,t,{al:1-cut,z:12});for(let k=0;k<5;k++)fade(seg(p,.5,.65)*(1-seg(p,.76,.9)),()=>disc(ex-16+k*8+(k-2)*cut*6,py-6+(k%2)*13-cut*8,3,c,'#475569',1))}cross(x,y-4,1-heat);if(big())for(const q of[-55,55])cross(x+q,y-4,1-heat);fade(seg(p,.34,.44)*(1-seg(p,.74,.84)),()=>pac(x+mix(48,12,cut),py-4,11,'#f97316',PI))}
+ txt(p<.36?'65 °C: the links are reversed':p<.76?'Proteinase K digests the protein':'Pure DNA is left',210,48,{b:1,z:18,f:p<.36?'#c2410c':p<.76?'#9a3412':INK});if(p>=.36&&p<.76)txt('Heat frees the protein but does not remove it',210,76,{z:13});txt(C.ab=='tf'?(C.wash=='low'?'DNA bound by the TF, plus unwanted DNA':'DNA that was bound by the TF'):'Only a trace of background DNA',210,375,{b:1,al:seg(p,.8,.95)})}},
+{nav:'Read',title:'Find out where the protein was',act:['Use <b>qPCR</b> to measure chosen regions (ChIP-qPCR), or','sequence all the DNA and map it to the genome (<b>ChIP-seq</b>).'],why:'Regions where the protein was bound are <b>enriched</b> compared with the input, and compared with an IgG control. Mapped reads pile up into a peak at the binding site. The input (dashed line) has no peak there, because it contains the whole genome.',
+draw(p){const a=seg(p,.1,.8),X0=45,X1=395,base=285;line(X0,base,X1,base,'#94a3b8',1);const H=C.ab=='tf'?(big()?95:C.wash=='low'?125:175):0;g.fillStyle='#2563eb33';g.strokeStyle=BLUE;g.lineWidth=2;g.beginPath();const r=rnd(7),n=[];for(let i=0;i<=35;i++)n.push(6+r()*9*(C.wash=='low'?1.8:1)+(C.wash=='low'?42:0));g.moveTo(X0,base);for(let x=X0;x<=X1;x+=2){const q=(x-X0)/10,i=Math.floor(q),v=mix(n[i],n[Math.min(35,i+1)],q-i);g.lineTo(x,base-(v+H*SITE(x))*a)}g.lineTo(X1,base);g.fill();g.stroke();at(20,195,-PI/2,()=>txt('Reads',0,0,{z:13,f:GREY}));line(X0,330,X1,330,INK,2.5);rr(270,320,115,20,3,'#bfdbfe',BLUE);txt('gene',327,330,{z:13,nohalo:1});if(p>.1){g.strokeStyle='#64748b';g.lineWidth=2;g.setLineDash([5,4]);g.beginPath();for(let i=0;i<=35;i++)g.lineTo(X0+i*10,base-(9+3*Math.sin(i*1.7))*a);g.stroke();g.setLineDash([])}line(60,92,84,92,BLUE,3);txt(C.ab=='tf'?'ChIP (antibody to the TF)':'IgG control',92,92,{c:'left',z:12});line(60,112,84,112,'#64748b',2,[5,4]);txt('Input',92,112,{c:'left',z:12});arrow(270,320,270,302);arrow(270,302,300,302);rr(214,323,22,14,3,TFc,'#0f766e');txt('TF site',222,355,{b:1});txt('Position on the chromosome',215,390,{z:13,f:GREY});fade(seg(p,.7,.95),()=>txt(C.ab=='igg'?(C.wash=='low'?'High background, no peak':'Background only'):C.wash=='low'?(big()?'Broad peak on a high background':'Peak on a high background'):big()?'Broad peak: position is uncertain':'Sharp peak over the TF site',215,60,{b:1,z:16}))}}];
+function result(){const R=res();if(C.wash=='low')R.unshift('<b>High background everywhere:</b> one quick wash left unwanted chromatin on the beads. Weak binding sites would be hidden, and enrichment over IgG would be low.');return R}
+function res(){if(C.ab=='igg')return['<b>No peak.</b> IgG has no target, so it measures only background. A real signal must be clearly higher than this.'];return C.son=='low'?['<b>A broad, low peak.</b> Long pieces were pulled down, so regions beside the site look bound as well. The exact site cannot be found.']:['<b>A sharp peak</b> just before the gene: the TF occupied this promoter region in the cells.','This does not yet prove that the TF <b>controls</b> the gene. A reporter assay or removal of the TF would test that.']}
+const QZ=[["What does formaldehyde do in ChIP?",["It breaks DNA into pieces","It links DNA-bound proteins, including histones, to DNA","It releases the antibody"],1,"The interactions are frozen as they were in the living cell."],
+["Why is chromatin broken into short pieces?",["To locate the binding site more accurately","To remove histones","To allow transcription"],0,"The shorter the piece, the closer the detected DNA is to the protein."],
+["At the target, the IP Ct is 26 and the 1% input Ct is 26. The percent input is…",["100%","26%","1%"],2,"Equal Ct values mean equal DNA, so the IP holds as much as 1% of the chromatin."],
+["Why is a high-salt wash used after the immunoprecipitation?",["To break the cross-links","To remove chromatin that sticks non-specifically","To cut the DNA into pieces"],1,"Salt weakens charge-based contacts. The antibody–protein bond and the cross-links survive."],
+["What is the input sample?",["Chromatin set aside before the antibody is added","DNA that was held by normal IgG","Pure protein used as a standard"],0,"It shows how much of each DNA region was present at the start."],
+["What can ChIP show that EMSA cannot?",["That a protein binds DNA <i>in vitro</i>","That a protein occupies a site in living cells","The K<sub>d</sub> of binding"],1,"EMSA uses naked DNA in a tube. ChIP starts with chromatin in cells."]];
+const pc=(i,x)=>2**(i-x),fm=v=>v>=100?Math.round(v)+'%':v>=.1?v.toFixed(v<1?2:1)+'%':v.toFixed(3)+'%';
+const v1=view('v1',420,330,()=>{const i=+$('t1').value,a=pc(i,+$('t2').value),b=pc(i,+$('t3').value),mx=Math.max(a,b),top=[.02,.05,.1,.2,.5,1,2,5,10,20,50,100,200,500,1000,2000,5000].find(t=>t>=mx*1.05)||5000,Y=v=>255-v/top*200;for(const f of[0,.5,1]){line(80,Y(top*f),390,Y(top*f),f?'#dbe3ec':'#94a3b8',1);txt(+(top*f).toPrecision(3)+'%',72,Y(top*f),{c:'right',z:12,f:GREY})}txt('Percent of input',80,22,{c:'left',z:13,f:GREY});[[165,a,BLUE,'Specific\nantibody'],[305,b,'#8a94a3','IgG\ncontrol']].forEach(([x,v,c,t])=>{const h=Math.max(1,255-Y(v)),r=Math.min(4,h);g.fillStyle=c;g.beginPath();g.roundRect(x-26,255-h,52,h,[r,r,0,0]);g.fill();txt(fm(v),x,243-h,{b:1});txt(t,x,285,{z:13})})});
+function rd(){const i=+$('t1').value,x=+$('t2').value,y=+$('t3').value,a=pc(i,x),f=2**(y-x);$('k1').textContent=i;$('k2').textContent=x;$('k3').textContent=y;$('msg').innerHTML=a>100?'<b>Above 100% of input is not possible.</b> The IP cannot hold more DNA than the starting chromatin. Check for an error in the input dilution.':`The specific antibody gives <b>${f>=10?Math.round(f):f.toFixed(1)} times</b> the IgG signal. `+(f>=4?'This is clear enrichment. Now check a control region, which should show none.':f>1.5?'This is weak enrichment. Repeats are needed.':'There is no enrichment.');v1()}for(const k of['t1','t2','t3'])$(k).oninput=rd;rd();
+/* ---------- Controls ---------- */
+const LAST=STEPS.length-1,C0={...C};let cur=0,p=0,auto=false,hold=0,held=false;
+const val=v=>typeof v=='function'?v():v,dur=()=>STEPS[cur].dur||6;
+function info(){const s=STEPS[cur];let h=`<h2>${cur+1}. ${s.title}</h2><h3>What happens</h3><ul>${val(s.act).map(x=>`<li>${x}</li>`).join('')}</ul><h3>The principle</h3><p>${val(s.why)}</p>`;
+ for(const[k,q,o,m]of s.ch||[])h+=`<div class="choice"><b>${q}</b><div class="row">${Object.entries(o).map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${C[k]==v}">${t}</button>`).join('')}</div><p style="margin-top:8px">${m[C[k]]}</p></div>`;
+ if(cur==LAST){h+=`<h3>What your result means</h3><ul>${result().map(x=>`<li>${x}</li>`).join('')}</ul>`;if(Object.keys(C).some(k=>C[k]!=C0[k]))h+='<div class="row"><button id="reset" class="go">Reset the experiment</button></div>'}
+ $('info').innerHTML=h;cv.setAttribute('aria-label','Animation: '+s.title);
+ [...$('nav').children].forEach((b,i)=>i==cur?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ $('back').disabled=cur==0;$('next').disabled=cur==LAST}
+// The first step waits for a click before anything moves
+function setHeld(v){held=v;$('next').textContent=v?START:'Next step';$('replay').disabled=v}
+function go(i,run=auto){cur=i;setHeld(i==0&&!run);p=still&&!held?1:0;hold=0;info();if(still)frame()}
+function setAuto(v){auto=v;$('auto').setAttribute('aria-pressed',v);$('auto').textContent=v?'Pause':'Play all'}
+$('nav').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}">${i+1}. ${s.nav}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){setAuto(false);go(+b.dataset.i)}};
+$('back').onclick=()=>{setAuto(false);go(cur-1)};$('next').onclick=()=>{if(held){go(0,true);return}setAuto(false);go(cur+1)};$('replay').onclick=()=>go(cur,true);if(still)$('auto').hidden=true;
+$('auto').onclick=()=>{setAuto(!auto);if(auto&&(held||cur==LAST&&p>=1))go(0)};
+$('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='reset'){Object.assign(C,C0);go(0);return}
+ C[b.dataset.k]=b.dataset.v;go(cur,true);$('info').querySelector(`[data-k=${b.dataset.k}][data-v=${b.dataset.v}]`).focus()};
+function frame(){const w=cv.clientWidth,r=Math.min(3,devicePixelRatio||1),W=Math.round(w*r);if(!W)return;if(cv.width!=W||cv.height!=W){cv.width=W;cv.height=W}
+ g.setTransform(W/420,0,0,W/420,0,0);g.clearRect(0,0,420,420);STEPS[cur].draw(p);$('bar').style.width=p*100+'%'}
+let last=0;
+function loop(t){const dt=Math.min(.1,(t-last)/1000);last=t;T+=dt;if(!held)p=Math.min(1,p+dt/dur());
+ if(auto&&p>=1){hold+=dt;if(hold>5){if(cur<LAST)go(cur+1);else setAuto(false)}}frame();requestAnimationFrame(loop)}
+/* ---------- Questions ---------- */
+const ans=[];
+$('quiz').innerHTML=QZ.map((q,i)=>`<div class="q"><p>${i+1}. ${q[0]}</p><div class="row">${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join('')}</div><p id="fb${i}" aria-live="polite"></p></div>`).join('');
+$('quiz').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.q,ok=+b.dataset.o==QZ[i][2];if(ans[i]===undefined)ans[i]=ok;
+ for(const x of b.parentNode.children)x.className='';b.className=ok?'right':'wrong';$('fb'+i).textContent=ok?'Correct. '+QZ[i][3]:'Not quite; try again.';
+ const n=ans.filter(x=>x!==undefined).length;$('score').textContent=n<QZ.length?`${n} of ${QZ.length} answered.`:`First-try score: ${ans.filter(Boolean).length} of ${QZ.length}.`};
+go(0);views.forEach(f=>f());
+if(still)addEventListener('resize',frame);else requestAnimationFrame(t=>{last=t;loop(t)});
+</script>
+</body>
+</html>

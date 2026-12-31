@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNA Footprinting: Interactive Theory</title>
+<style>
+:root{--bg:#f3f6fa;--panel:#fff;--elev:#e9eff6;--line:#c2cddb;--text:#14213a;--muted:#46556b;--teal:#0f766e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+main,header,footer{max-width:1120px;margin:0 auto}
+header a{color:var(--teal);font-size:.92rem}
+h1{font-size:1.5rem}h2{font-size:1.2rem;margin-bottom:8px}h3{font-size:.95rem;margin:14px 0 4px;color:var(--teal)}
+p,li{color:var(--muted)}ul{padding-left:20px}li{margin:3px 0}b{color:var(--text)}
+button,select{font:inherit;color:var(--text);background:var(--elev);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--teal)}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true],button[aria-current=step],.go{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#nav button{padding:6px 11px;font-size:.88rem}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+canvas{display:block;width:100%;margin:0 auto;background:#fbfdff;border:1px solid var(--line);border-radius:10px}
+#cv{max-width:500px;aspect-ratio:1}
+.bar{height:4px;background:var(--elev);border-radius:2px;margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--teal);border-radius:2px}
+.note{border-left:3px solid var(--teal);padding-left:12px;margin-top:12px;color:var(--text)}
+.choice{background:var(--elev);border-radius:8px;padding:12px;margin-top:14px}.choice .row{margin:8px 0 0}.choice button{background:var(--panel);text-align:left}
+.choice button[aria-pressed=true]{background:var(--teal)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td{color:var(--muted)}td:first-child{color:var(--text)}
+.q{border-top:1px solid var(--line);padding:12px 0}.q p:first-child{color:var(--text)}
+.q .right{background:#dcfce7;border-color:#16a34a}.q .wrong{background:#ffe4e6;border-color:#e11d48}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer}details p{margin-top:8px}
+footer{padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.9rem;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}.two .panel{margin-bottom:0}.two{margin-bottom:16px}
+.tool{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+label{display:block;color:var(--text);font-size:.95rem;margin:8px 0}input[type=range]{width:100%;accent-color:var(--teal);display:block;margin-top:4px}
+input[type=number]{font:inherit;width:100%;padding:7px 10px;border:1px solid #7a8aa0;border-radius:8px;background:#fff;color:var(--text)}
+.seq{font:600 .95rem/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:var(--text)}
+@media(max-width:820px){.grid,.tool{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← All methods</a>
+  <h1>DNA Footprinting</h1>
+  <p>Finds exactly where on a DNA molecule a protein binds. The bound protein shields its site from DNase I and leaves a gap, the footprint, on the gel.</p>
+  <nav class="row" id="nav" aria-label="Steps"></nav>
+</header>
+<main>
+  <div class="grid">
+    <div class="panel">
+      <canvas id="cv" role="img" aria-label="Animation of this step"></canvas>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="row"><button id="back">Back</button><button id="replay">Replay</button><button id="next" class="go">Next step</button><button id="auto" aria-pressed="false">Play all</button></div>
+    </div>
+    <div class="panel" id="info" aria-live="polite"></div>
+  </div>
+  <div class="panel">
+<h2>Try it: find the binding site</h2>
+<div class="tool"><canvas id="v1" role="img" aria-label="Footprint gel with movable markers"></canvas>
+<div><p>Compare the two DNase I lanes. Move the two markers until they enclose the footprint. The G+A marker is matched to the known sequence, from bottom (5′) to top (3′), to show the bases between your markers.</p>
+<label>Top marker<input type="range" id="t1" min="20" max="64" value="60"></label><label>Bottom marker<input type="range" id="t2" min="20" max="64" value="24"></label>
+<p>Sequence between your markers:</p><p class="seq" id="sq"></p><div class="row"><button id="chk" class="go">Check my answer</button></div><p id="msg" class="note" aria-live="polite">The bottom of the gel holds the shortest fragments, nearest the label.</p></div></div>
+  </div>
+  <div class="panel tw"><h2>Other ways to cut the DNA</h2><table><tr><th>Cutting agent</th><th>How it works</th><th>Strength</th><th>Weakness</th></tr><tr><td>DNase I</td><td>A large enzyme that nicks the DNA backbone</td><td>Simple, with a clear footprint</td><td>Too large to reach the edges of the site; cuts some sequences poorly</td></tr><tr><td>Hydroxyl radical (•OH)</td><td>A very small chemical that attacks the sugars of the backbone</td><td>Cuts almost evenly at every base, so it shows fine detail</td><td>The signal is weaker, and glycerol in the protein buffer interferes</td></tr><tr><td>Dimethyl sulfate (DMS)</td><td>Adds methyl groups, mainly to G; the DNA is then cut at these bases with piperidine</td><td>Enters living cells, so it can be used <i>in vivo</i>; shows contacts with G</td><td>Gives little information where there is no G</td></tr></table>
+  </div>
+  <div class="panel tw"><h2>How to read the result</h2><table><tr><th>What you see</th><th>What it means</th></tr><tr><td>An even ladder of bands in the lane without protein</td><td>DNase I cut at many positions, about once in each molecule</td></tr><tr><td>A gap in the lane with protein</td><td>The protein covered these bases, so DNase I could not cut there</td></tr><tr><td>Bands above and below the gap are unchanged</td><td>These bases are outside the binding site</td></tr><tr><td>A band next to the gap becomes stronger</td><td>A hypersensitive site: the bound protein bent the DNA and made it easier to cut</td></tr><tr><td>The gap is only faint</td><td>The protein is bound to only some of the molecules</td></tr></table></div>
+  <div class="two">
+    <div class="panel"><h2>Applications</h2><ul><li>Mapping transcription factor and repressor sites in promoters; the <i>lac</i> repressor site was one of the first footprints</li><li>Measuring binding strength, by repeating the experiment with increasing protein</li><li>Finding which bases matter, by comparing normal and mutated sites</li><li>Genome-wide versions: DNase-seq and ATAC-seq use the same principle to find protected sites across open chromatin (ATAC-seq uses the enzyme Tn5 instead of DNase I)</li></ul></div>
+    <div class="panel"><h2>Limitations</h2><ul><li>Most of the DNA molecules must be bound, or the gap is hard to see</li><li>DNase I is a large enzyme, so the gap is a little wider than the true contact site</li><li>DNase I does not cut every sequence equally; hydroxyl radicals give a more even ladder and a sharper footprint</li><li>It shows where a protein binds, but not which protein it is if a crude extract is used</li></ul></div>
+  </div>
+  <div class="panel"><h2>Exam-style questions</h2><h3>Multiple choice</h3><div id="quiz"></div><p id="score" class="note" aria-live="polite">Choose an answer to begin.</p>
+  <h3 style="margin-top:20px">Written answers</h3><p style="margin-bottom:8px">Write your own answer first, then open the model answer.</p><details><summary>Why must the DNA be labelled at only one end of one strand?</summary><p>Each labelled fragment then has the same starting point, so its length gives the distance from the label to the cut. If both ends were labelled, two sets of fragments would overlap on the gel and the positions could not be read.</p></details><details><summary>Explain why DNase I digestion must be limited in this experiment.</summary><p>The aim is about one cut per molecule. The population then contains fragments of every length, giving an even ladder. With too much enzyme, each molecule is cut several times. Only the piece nearest the label is seen, so the short fragments dominate and the ladder far from the label disappears.</p></details><details><summary>Compare DNA footprinting with EMSA.</summary><p>EMSA shows whether a protein binds a DNA fragment, using a native gel, and it works even when only part of the DNA is bound. Footprinting shows exactly which bases are covered, using nuclease digestion and a denaturing gel, but it needs most of the DNA to be bound. EMSA is often done first, and footprinting then locates the site.</p></details></div>
+</main>
+<footer>© 2026 Dr. Amrendra Mishra, GITAM University<br>Simplified teaching model. Results shown are typical examples, not measurements.</footer>
+<script>
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)').matches,PI=Math.PI;
+const cv=$('cv');let g=cv.getContext('2d'),T=0;
+const INK='#14213a',GREY='#64748b',BLUE='#2563eb',RED='#dc2626',GREEN='#15803d',PURP='#8b5cf6',PINK='#f472b6',SKY='#38bdf8',GOLD='#f59e0b';
+/* ---------- Drawing helpers (420 x 420 units) ---------- */
+const seg=(p,a,b)=>{const x=Math.min(1,Math.max(0,(p-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,wob=(i,a=3)=>still?0:a*Math.sin(T*1.4+i*2.1);
+const rnd=s=>{let a=s*7919+13;return()=>{a=(a*16807+11)%2147483647;return a/2147483647}};
+const fade=(al,f)=>{if(al<=0)return;g.save();g.globalAlpha*=al;f();g.restore()};
+const at=(x,y,r,f)=>{g.save();g.translate(x,y);g.rotate(r);f();g.restore()};
+function txt(s,x,y,o={}){fade(o.al??1,()=>{g.font=`${o.b?'700':'500'} ${o.z||14}px -apple-system,"Segoe UI",Roboto,sans-serif`;g.textAlign=o.c||'center';g.textBaseline='middle';const L=String(s).split('\n'),h=(o.z||14)*1.2;L.forEach((l,i)=>{const yy=y+(i-(L.length-1)/2)*h;if(!o.nohalo){g.strokeStyle=o.halo||'#fbfdff';g.lineWidth=4;g.lineJoin='round';g.strokeText(l,x,yy)}g.fillStyle=o.f||INK;g.fillText(l,x,yy)})})}
+function line(x1,y1,x2,y2,c=INK,w=2,d){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.setLineDash(d||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c=INK,w=2){line(x1,y1,x2,y2,c,w);const a=Math.atan2(y2-y1,x2-x1);g.fillStyle=c;g.beginPath();g.moveTo(x2+3*Math.cos(a),y2+3*Math.sin(a));g.lineTo(x2-8*Math.cos(a-.45),y2-8*Math.sin(a-.45));g.lineTo(x2-8*Math.cos(a+.45),y2-8*Math.sin(a+.45));g.fill()}
+function rr(x,y,w,h,r,f,s,lw=1.5){g.beginPath();g.roundRect(x,y,w,h,r);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function disc(x,y,r,f,s,lw=1.5){g.beginPath();g.arc(x,y,Math.max(0,r),0,7);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function helix(x0,x1,y,o={}){const a=o.a||8,w=o.w||38,c1=o.c1||BLUE,c2=o.c2||RED,k=2*PI/w,ph=o.ph||0;fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=6)line(x,y+a*Math.sin((x+ph)*k),x,y-a*Math.sin((x+ph)*k),'#94a3b8',1.3);for(const[c,s]of[[c1,1],[c2,-1]]){g.strokeStyle=c;g.lineWidth=o.lw||3;g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+s*a*Math.sin((x+ph)*k));g.stroke()}})}
+function duplex(x0,x1,y,o={}){fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=8)line(x,y,x,y+10,'#94a3b8',1.5);line(x0,y,x1,y,o.c1||BLUE,3.5);line(x0,y+10,x1,y+10,o.c2||BLUE,3.5)})}
+function wave(x0,x1,y,c,o={}){g.strokeStyle=c;g.lineWidth=o.lw||3;g.lineCap='round';g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+(o.a??4)*Math.sin((x-x0)/(o.w||9)));g.stroke()}
+const shade=(c,k)=>{const n=parseInt(c.slice(1),16);return'#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*k).toString(16).padStart(2,'0')).join('')};
+function blob(x,y,r,c,l,o={}){fade(o.al??1,()=>{const P=[[-.45,-.2,.62],[.4,-.3,.6],[.45,.28,.55],[-.35,.35,.58],[0,0,.75]];for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r+1.6,shade(c,.62));for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r,c);if(l)txt(l,x,y,{b:1,z:o.z||14,f:o.f||INK,nohalo:1})})}
+function ab(x,y,r=0,c='#16a34a',s=1){at(x,y,r,()=>{g.scale(s,s);const d=shade(c,.65);for(const q of[-1,1]){line(q*3,24,q*3,0,d,5);line(q*3,0,q*15,-17,d,5);line(q*10,2,q*20,-12,d,4);line(q*3,24,q*3,0,c,3);line(q*3,0,q*15,-17,c,3);line(q*10,2,q*20,-12,c,2)}})}
+function bead(x,y,r,l){const G=g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);G.addColorStop(0,'#f1f5f9');G.addColorStop(1,'#8391a5');disc(x,y,r,G,'#56657a');if(l)txt(l,x,y,{z:12,nohalo:1,b:1})}
+function star(x,y,r=8,c='#ea580c'){g.fillStyle=c;g.beginPath();for(let i=0;i<10;i++){const q=i%2?r*.45:r,a=i*PI/5-PI/2;g.lineTo(x+q*Math.cos(a),y+q*Math.sin(a))}g.fill()}
+function pac(x,y,r,c='#65a30d',dir=0){const m=still?.5:.25+.25*Math.abs(Math.sin(T*5));at(x,y,dir,()=>{g.fillStyle=c;g.strokeStyle=shade(c,.6);g.lineWidth=1.5;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,m,2*PI-m);g.closePath();g.fill();g.stroke()})}
+function gel(x,y,w,h,xs,o={}){const G=g.createLinearGradient(0,y,0,y+h);G.addColorStop(0,'#e3e6ea');G.addColorStop(1,'#eef0f3');g.fillStyle=G;g.fillRect(x,y,w,h);g.strokeStyle='#94a3b8';g.lineWidth=1.5;g.strokeRect(x,y,w,h);if(!o.nowell)for(const a of xs)rr(a-(o.lw||16),y+5,2*(o.lw||16),6,1,'#b6bfca')}
+function band(x,y,w,h,al=1){if(al<=.01)return;g.save();g.globalAlpha*=Math.min(1,al);g.shadowColor='#1b2230';g.shadowBlur=h;g.fillStyle='#1b2230';g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,h/2);g.fill();g.restore()}
+function smear(x,y0,y1,w,al,pk=.5){if(al<=0||y1<=y0)return;g.save();g.globalAlpha*=al;const G=g.createLinearGradient(0,y0,0,y1);G.addColorStop(0,'#1b223000');G.addColorStop(pk,'#1b2230');G.addColorStop(1,'#1b223000');g.fillStyle=G;g.fillRect(x-w/2,y0,w,y1-y0);g.restore()}
+function brack(x,y0,y1,c=INK){line(x,y0,x+7,y0,c);line(x+7,y0,x+7,y1,c);line(x,y1,x+7,y1,c)}
+/* Extra canvases for the "try it" tools */
+const views=[];
+function view(id,W,H,draw){const c=$(id);c.style.aspectRatio=W+'/'+H;const r=()=>{const w=c.clientWidth,k=Math.min(3,devicePixelRatio||1);if(!w)return;c.width=Math.round(w*k);c.height=Math.round(w*k*H/W);const old=g;g=c.getContext('2d');g.setTransform(c.width/W,0,0,c.width/W,0,0);draw();g=old};views.push(r);return r}
+addEventListener('resize',()=>views.forEach(f=>f()));
+const pressed=(box,b)=>[...box.children].forEach(x=>x.setAttribute('aria-pressed',x==b));
+
+/* ---------- This technique ---------- */
+const START='Label the DNA',C={pr:'high',dn:'light'};
+const SEQ='GCATTCGACTGAAATGTGATCTAGATCACATTTGCAGTCCGTACA',LO=30,HI=52; // SEQ[0] lies 20 bases from the labelled end
+const occ=()=>({none:0,low:.45,high:.97}[C.pr]);
+const base=(()=>{const r=rnd(5);return[...SEQ].map(()=>.45+.55*r())})();
+const amt=(n,o,d)=>{let v=base[n-20]*(n>=LO&&n<=HI?1-o:1)*(n==HI+1||n==LO-1?1+.8*o:1);if(d=='heavy')v*=1.6*Math.exp(-(n-20)*.3);if(d=='none')v*=.03;return v};
+const yN=(n,y0,H)=>y0+H*Math.log(68/n)/Math.log(68/19);
+function lanes(X,y0,H,run,o,d){const y=n=>y0-14+(yN(n,y0,H)-y0+14)*run;for(let n=20;n<65;n++){if('GA'.includes(SEQ[n-20]))band(X[0],y(n),30,2.4,.75);band(X[1],y(n),30,2.4,amt(n,0,d)*.9);band(X[2],y(n),30,2.4,amt(n,o,d)*.9)}
+ const full=d=='none'?1:d=='heavy'?.05:.5;band(X[1],y0-2,30,4,full*run);band(X[2],y0-2,30,4,full*run)}
+const dna=(x0,x1,y,al=1)=>{duplex(x0,x1,y,{al});fade(al,()=>star(x0-4,y,9))};
+const bound=i=>i<{none:0,low:2,high:5}[C.pr];
+const cuts=[90,330,150,300,120],heavy=[[70,150,300,340],[100,130,310],[75,120,330,350],[95,160,300],[80,140,320]],freeCut=[90,222,150,310,238],midCut=[205,222,236,212,238];
+const STEPS=[
+{nav:'Label',title:'Label one end of the DNA',act:['Take a DNA fragment of about 200 bp that contains the suspected binding site.','Attach ³²P (or a fluorescent dye) to <b>one end of one strand only</b>.','Two common ways: make the fragment by <b>PCR with one labelled primer</b>, or label both ends and then <b>cut one end off</b> with a restriction enzyme.'],
+why:'Only fragments that carry the label will be seen on the gel. Because every visible fragment starts at the same end, its <b>length tells you where the cut was made</b>.',
+draw(p){helix(60,370,200,{ph:0});const a=seg(p,.1,.6);star(mix(30,56,a),mix(80,200,a),13);txt('³²P label',mix(70,60,a),mix(60,165,a),{b:1});fade(seg(p,.65,.9),()=>{line(180,235,265,235,GREY,2);txt('suspected binding site',222,252);txt('Every labelled fragment starts here',150,320);arrow(100,305,62,222)})}},
+{nav:'Bind protein',title:'Let the protein bind',act:['Divide the labelled DNA between two tubes.','Add the DNA-binding protein to one tube. The other is the <b>no-protein control</b>.'],
+why:'The protein recognises its sequence and sits on it. The bound protein covers the sugar–phosphate backbone, so an enzyme cannot reach it there. Binding is an equilibrium: more protein means more DNA molecules are covered.',
+ch:[['pr','How much protein do you add?',{none:'None',low:'A little',high:'Enough to cover the sites'},{none:'No molecule is protected.',low:'Only some molecules are covered.',high:'Almost every molecule is covered.'}]],
+draw(p){for(let i=0;i<5;i++){const y=70+i*68;dna(50,380,y);if(bound(i)){const a=seg(p,.1+i*.08,.45+i*.08);blob(222+wob(i,1),mix(y-90,y+4,a),25,PURP,'P',{al:a})}}txt(['None bound','Some molecules bound','Nearly all bound'][['none','low','high'].indexOf(C.pr)],210,400,{b:1,al:seg(p,.8,1)})}},
+{nav:'DNase I',title:'Cut lightly with DNase I',act:['Add a small amount of DNase I for a short time.','Stop the reaction with EDTA, which removes the Mg²⁺ and Ca²⁺ the enzyme needs.'],
+why:'DNase I nicks the backbone at nearly any position, but <b>not under the protein</b>. With about one cut per molecule, the whole population contains a cut at every accessible position.',
+ch:[['dn','How strongly do you digest?',{none:'Almost no DNase I',light:'About one cut per molecule',heavy:'Too much DNase I'},{none:'Most molecules stay full length.',light:'This gives the even ladder you need.',heavy:'Each molecule is cut many times, so only very short labelled pieces remain.'}]],
+draw(p){for(let i=0;i<5;i++){const y=70+i*68,b=bound(i);dna(50,380,y);if(b)blob(222,y+4,25,PURP,'P');const cs=C.dn=='none'?(i==2?[cuts[2]]:[]):C.dn=='light'?[b?cuts[i]:freeCut[i]]:b?heavy[i]:[...heavy[i],midCut[i]];
+ cs.forEach((c,j)=>{const s=.1+i*.07+j*.06,a=seg(p,s,s+.25);pac(c,mix(y-50,y-13,a),10,'#65a30d',PI/2);if(p>s+.25){g.fillStyle='#fbfdff';g.fillRect(c-3,y-3,6,6);line(c,y-3,c,y+3,RED,2)}})}txt(C.dn=='none'?'Red mark: a cut. Most molecules are not cut.':C.pr=='none'?'Red marks: cuts. They can be anywhere.':C.pr=='low'?'Covered sites are not cut. Uncovered sites can be.':'Red marks: cuts. None lie under the protein.',210,400,{z:13,al:seg(p,.8,1)})}},
+{nav:'Separate',title:'Remove the protein and separate the strands',act:['Remove the protein by phenol extraction or with proteinase K, then heat the DNA in formamide to separate the strands.','Only the pieces that carry the label will be seen.'],
+why:'The protein was needed only during the digestion. Its effect is now stored in the DNA. If the site was covered in nearly every molecule, <b>no labelled fragments end inside the protected region</b>.',
+draw(p){const L=C.dn=='none'?[330,330,330,330,330,330,330]:C.dn=='heavy'?[28,34,40,46,52,60,75]:C.pr=='high'?[60,90,120,240,268,295,320]:[60,100,145,170,200,250,310];L.forEach((l,i)=>{const y=70+i*42;fade(seg(p,i*.07,.3+i*.07),()=>{line(50,y,50+l,y,BLUE,4);star(48,y,8)})});
+ if(C.pr=='high'&&C.dn=='light')fade(seg(p,.7,.95),()=>{g.fillStyle='#8b5cf622';g.fillRect(180,50,95,300);txt('No fragment\nends here',227,125,{b:1,f:'#6d28d9'})});txt('Labelled single strands, in order of length',210,390)}},
+{nav:'Gel',title:'Separate by size on a denaturing gel',act:['Run a polyacrylamide gel containing urea.','Lanes: a G+A sequence marker, DNase I without protein, and DNase I with your protein.'],
+why:'The gel separates fragments that differ by <b>a single base</b>. Urea keeps the strands apart, so only length matters. Short fragments run furthest, so the bottom of the gel is nearest the labelled end.</p><p style="margin-top:8px"><b>The G+A marker</b> is the same labelled DNA, cut chemically at G and A (the Maxam–Gilbert method). It has a band at each G and A, so it works as a ruler along the known sequence.',dur:7,
+draw(p){const X=[130,200,270];gel(95,55,210,330,X);lanes(X,80,295,seg(p,.05,.95),occ(),C.dn);['G+A','No\nprotein','+ Protein'].forEach((t,i)=>txt(t,X[i],33,{z:13}));txt('−',75,65,{b:1,z:20});txt('+',75,375,{b:1,z:20});arrow(75,90,75,350,GREY);txt('long',335,85,{f:GREY});txt('short',335,370,{f:GREY})}},
+{nav:'Read',title:'Read the footprint',act:['Expose the gel to X-ray film (or scan it, for a fluorescent label).','Compare the two DNase I lanes. Look for bands that are <b>missing only when protein is present</b>.'],
+why:'The missing bands are the footprint. The sequence of the fragment is already known. Matching the G+A bands to it shows <b>which bases</b> lie beside the gap, and so gives the binding site.',
+draw(p){const X=[90,155,220];gel(55,55,200,330,X);lanes(X,80,295,1,occ(),C.dn);['G+A','No\nprotein','+ Protein'].forEach((t,i)=>txt(t,X[i],33,{z:13}));const a=seg(p,.2,.6);
+ if(C.dn=='light'&&C.pr!='none')fade(a,()=>{const y0=yN(HI,80,295)-3,y1=yN(LO,80,295)+3;brack(262,y0,y1);txt(C.pr=='high'?'Footprint\n(protected\nregion)':'Faint footprint\n(partly bound)',338,(y0+y1)/2,{b:1})});else txt(C.dn=='light'?'No footprint':'The ladder\ncannot be read',338,220,{b:1,al:a})}}];
+function result(){if(C.dn=='none')return['<b>Almost no ladder:</b> with so few cuts, nearly all the DNA is full length. A footprint cannot be seen.'];if(C.dn=='heavy')return['<b>The upper ladder is lost:</b> each molecule was cut many times and only the piece nearest the label is visible. The missing bands are <b>not</b> a footprint, because they are missing from the control lane too.'];
+ return{none:['<b>The two lanes match:</b> no protein, so no protection. Any gap must be judged against this control.'],low:['<b>Bands are weaker, not absent:</b> only some molecules carried the protein. The unbound molecules were still cut in this region.','Repeating this with several protein amounts gives an estimate of binding strength.'],high:['<b>A clear gap</b> shows the bases covered by the protein.','The stronger bands at its edges are hypersensitive sites.','Go back to step 2 or 3, change one condition, and predict the gel before you look.']}[C.pr]}
+const QZ=[["Why is there a gap in the lane with protein?",["The protein destroyed the DNA there","DNase I could not cut under the protein","The label was lost from those fragments"],1,"The protein blocks the enzyme, so no fragments end in the covered region."],
+["Which gel is used to separate the fragments?",["Native agarose gel","SDS–PAGE","Denaturing polyacrylamide gel"],2,"It keeps the DNA single-stranded and separates fragments that differ by one base."],
+["The gap appears in both the control and the protein lane. What do you conclude?",["It is not evidence of protein binding","The protein binds very strongly","The control tube was labelled twice"],0,"A footprint must be absent from the control. DNase I may simply cut that sequence poorly."],
+["What is the job of the G+A marker lane?",["To show which bases lie beside the footprint","To show that the protein is pure","To stop the DNase I"],0,"Its bands mark every G and A, so the gap can be placed on the known sequence."],
+["Fragments at the bottom of the gel come from cuts that are…",["furthest from the label","under the protein","closest to the label"],2,"They are the shortest labelled pieces."]];
+const v1=view('v1',420,470,()=>{const X=[95,165,235];gel(60,45,210,415,X);lanes(X,72,375,1,.97,'light');['G+A','No protein','+ Protein'].forEach((t,i)=>txt(t,X[i],27,{z:13}));const a=+$('t1').value,b=+$('t2').value,h=Math.max(a,b),l=Math.min(a,b);for(const n of[h,l]){const y=yN(n,72,375)+(n==h?-2:2);line(52,y,300,y,'#be123c',1.6,[5,4]);txt(n+' bases\nfrom label',350,Math.min(445,Math.max(20,y+(h-l<8?(n==h?-16:16):0))),{z:13,f:'#be123c'})}});
+function rd(){const a=+$('t1').value,b=+$('t2').value,h=Math.max(a,b),l=Math.min(a,b);$('sq').textContent="5′–"+SEQ.slice(l-20,h-19)+"–3′";v1()}
+$('t1').oninput=$('t2').oninput=rd;rd();
+$('chk').onclick=()=>{const a=+$('t1').value,b=+$('t2').value,h=Math.max(a,b),l=Math.min(a,b),e=Math.max(Math.abs(h-HI),Math.abs(l-LO));$('msg').innerHTML=e<=2?'<b>Correct.</b> The footprint covers bases '+LO+'–'+HI+'. Inside it is TGTGA–N₆–TCACA, the recognition site of the bacterial activator CAP (CRP). The two halves are inverted repeats, because CAP binds as a dimer. CAP binds this site only when it carries cAMP.':(Math.abs(h-HI)>2?(h>HI?'Your top marker is too high. ':'Your top marker is too low. '):'Your top marker is right. ')+(Math.abs(l-LO)>2?(l<LO?'Your bottom marker is too low.':'Your bottom marker is too high.'):'Your bottom marker is right.')};
+/* ---------- Controls ---------- */
+const LAST=STEPS.length-1,C0={...C};let cur=0,p=0,auto=false,hold=0,held=false;
+const val=v=>typeof v=='function'?v():v,dur=()=>STEPS[cur].dur||6;
+function info(){const s=STEPS[cur];let h=`<h2>${cur+1}. ${s.title}</h2><h3>What happens</h3><ul>${val(s.act).map(x=>`<li>${x}</li>`).join('')}</ul><h3>The principle</h3><p>${val(s.why)}</p>`;
+ for(const[k,q,o,m]of s.ch||[])h+=`<div class="choice"><b>${q}</b><div class="row">${Object.entries(o).map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${C[k]==v}">${t}</button>`).join('')}</div><p style="margin-top:8px">${m[C[k]]}</p></div>`;
+ if(cur==LAST){h+=`<h3>What your result means</h3><ul>${result().map(x=>`<li>${x}</li>`).join('')}</ul>`;if(Object.keys(C).some(k=>C[k]!=C0[k]))h+='<div class="row"><button id="reset" class="go">Reset the experiment</button></div>'}
+ $('info').innerHTML=h;cv.setAttribute('aria-label','Animation: '+s.title);
+ [...$('nav').children].forEach((b,i)=>i==cur?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ $('back').disabled=cur==0;$('next').disabled=cur==LAST}
+// The first step waits for a click before anything moves
+function setHeld(v){held=v;$('next').textContent=v?START:'Next step';$('replay').disabled=v}
+function go(i,run=auto){cur=i;setHeld(i==0&&!run);p=still&&!held?1:0;hold=0;info();if(still)frame()}
+function setAuto(v){auto=v;$('auto').setAttribute('aria-pressed',v);$('auto').textContent=v?'Pause':'Play all'}
+$('nav').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}">${i+1}. ${s.nav}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){setAuto(false);go(+b.dataset.i)}};
+$('back').onclick=()=>{setAuto(false);go(cur-1)};$('next').onclick=()=>{if(held){go(0,true);return}setAuto(false);go(cur+1)};$('replay').onclick=()=>go(cur,true);if(still)$('auto').hidden=true;
+$('auto').onclick=()=>{setAuto(!auto);if(auto&&(held||cur==LAST&&p>=1))go(0)};
+$('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='reset'){Object.assign(C,C0);go(0);return}
+ C[b.dataset.k]=b.dataset.v;go(cur,true);$('info').querySelector(`[data-k=${b.dataset.k}][data-v=${b.dataset.v}]`).focus()};
+function frame(){const w=cv.clientWidth,r=Math.min(3,devicePixelRatio||1),W=Math.round(w*r);if(!W)return;if(cv.width!=W||cv.height!=W){cv.width=W;cv.height=W}
+ g.setTransform(W/420,0,0,W/420,0,0);g.clearRect(0,0,420,420);STEPS[cur].draw(p);$('bar').style.width=p*100+'%'}
+let last=0;
+function loop(t){const dt=Math.min(.1,(t-last)/1000);last=t;T+=dt;if(!held)p=Math.min(1,p+dt/dur());
+ if(auto&&p>=1){hold+=dt;if(hold>5){if(cur<LAST)go(cur+1);else setAuto(false)}}frame();requestAnimationFrame(loop)}
+/* ---------- Questions ---------- */
+const ans=[];
+$('quiz').innerHTML=QZ.map((q,i)=>`<div class="q"><p>${i+1}. ${q[0]}</p><div class="row">${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join('')}</div><p id="fb${i}" aria-live="polite"></p></div>`).join('');
+$('quiz').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.q,ok=+b.dataset.o==QZ[i][2];if(ans[i]===undefined)ans[i]=ok;
+ for(const x of b.parentNode.children)x.className='';b.className=ok?'right':'wrong';$('fb'+i).textContent=ok?'Correct. '+QZ[i][3]:'Not quite; try again.';
+ const n=ans.filter(x=>x!==undefined).length;$('score').textContent=n<QZ.length?`${n} of ${QZ.length} answered.`:`First-try score: ${ans.filter(Boolean).length} of ${QZ.length}.`};
+go(0);views.forEach(f=>f());
+if(still)addEventListener('resize',frame);else requestAnimationFrame(t=>{last=t;loop(t)});
+</script>
+</body>
+</html>

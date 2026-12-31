@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Yeast One-Hybrid System: Interactive Theory</title>
+<style>
+:root{--bg:#f3f6fa;--panel:#fff;--elev:#e9eff6;--line:#c2cddb;--text:#14213a;--muted:#46556b;--teal:#0f766e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+main,header,footer{max-width:1120px;margin:0 auto}
+header a{color:var(--teal);font-size:.92rem}
+h1{font-size:1.5rem}h2{font-size:1.2rem;margin-bottom:8px}h3{font-size:.95rem;margin:14px 0 4px;color:var(--teal)}
+p,li{color:var(--muted)}ul{padding-left:20px}li{margin:3px 0}b{color:var(--text)}
+button,select{font:inherit;color:var(--text);background:var(--elev);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--teal)}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true],button[aria-current=step],.go{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#nav button{padding:6px 11px;font-size:.88rem}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+canvas{display:block;width:100%;margin:0 auto;background:#fbfdff;border:1px solid var(--line);border-radius:10px}
+#cv{max-width:500px;aspect-ratio:1}
+.bar{height:4px;background:var(--elev);border-radius:2px;margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--teal);border-radius:2px}
+.note{border-left:3px solid var(--teal);padding-left:12px;margin-top:12px;color:var(--text)}
+.choice{background:var(--elev);border-radius:8px;padding:12px;margin-top:14px}.choice .row{margin:8px 0 0}.choice button{background:var(--panel);text-align:left}
+.choice button[aria-pressed=true]{background:var(--teal)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td{color:var(--muted)}td:first-child{color:var(--text)}
+.q{border-top:1px solid var(--line);padding:12px 0}.q p:first-child{color:var(--text)}
+.q .right{background:#dcfce7;border-color:#16a34a}.q .wrong{background:#ffe4e6;border-color:#e11d48}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer}details p{margin-top:8px}
+footer{padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.9rem;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}.two .panel{margin-bottom:0}.two{margin-bottom:16px}
+.tool{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+label{display:block;color:var(--text);font-size:.95rem;margin:8px 0}input[type=range]{width:100%;accent-color:var(--teal);display:block;margin-top:4px}
+input[type=number]{font:inherit;width:100%;padding:7px 10px;border:1px solid #7a8aa0;border-radius:8px;background:#fff;color:var(--text)}
+.seq{font:600 .95rem/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:var(--text)}
+@media(max-width:820px){.grid,.tool{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← All methods</a>
+  <h1>Yeast One-Hybrid System</h1>
+  <p>Finds proteins that bind to your DNA sequence, inside living yeast. The DNA is placed before a reporter gene. A protein that binds it brings an activation domain with it and switches the reporter on.</p>
+  <nav class="row" id="nav" aria-label="Steps"></nav>
+</header>
+<main>
+  <div class="grid">
+    <div class="panel">
+      <canvas id="cv" role="img" aria-label="Animation of this step"></canvas>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="row"><button id="back">Back</button><button id="replay">Replay</button><button id="next" class="go">Next step</button><button id="auto" aria-pressed="false">Play all</button></div>
+    </div>
+    <div class="panel" id="info" aria-live="polite"></div>
+  </div>
+  <div class="panel">
+<h2>Try it: remove the background with 3-AT</h2>
+<div class="tool"><canvas id="v1" role="img" aria-label="Growth of three yeast strains on medium without histidine"></canvas>
+<div><p>All three strains are on medium without histidine. 3-AT blocks the HIS3 enzyme. Find the amount that stops the background but keeps the true signal.</p><label>3-AT: <b id="kv"></b><input type="range" id="t1" min="0" max="100" step="5" value="0"></label><p id="msg" class="note" aria-live="polite"></p><p class="note">Example values. The right amount is different for each bait.</p></div></div>
+  </div>
+  <div class="panel tw"><h2>The three main controls</h2><table><tr><th>Control</th><th>What it tells you</th></tr><tr><td>Known protein and its DNA site</td><td>The system works</td></tr><tr><td>Bait DNA + empty prey</td><td>The reporter is not switched on by yeast proteins</td></tr><tr><td>Mutated bait DNA + prey</td><td>The binding depends on the DNA sequence</td></tr></table></div>
+  <div class="panel tw"><h2>How is it different from two-hybrid?</h2><table><tr><th></th><th>One-hybrid</th><th>Two-hybrid</th></tr><tr><td>Question</td><td>Which protein binds my DNA?</td><td>Which protein binds my protein?</td></tr><tr><td>Bait</td><td>A DNA sequence before the reporter</td><td>A protein joined to a DNA-binding domain</td></tr><tr><td>Hybrid proteins</td><td>One: prey + AD</td><td>Two: bait + BD, and prey + AD</td></tr><tr><td>Confirm with</td><td>EMSA, ChIP</td><td>Co-IP, pull-down</td></tr></table><p style="margin-top:10px">See the <a href="yeast_two_hybrid.html">yeast two-hybrid system</a>.</p>
+  </div>
+  <div class="panel tw"><h2>How to read the result</h2><table><tr><th>What you see</th><th>What it means</th></tr><tr><td>Growth on medium without histidine, and blue colour with X-gal</td><td>The reporters <i>HIS3</i> and <i>lacZ</i> are on: the prey binds the bait DNA</td></tr><tr><td>Growth only on the control medium</td><td>The prey plasmid is present, but no binding was detected</td></tr><tr><td>Growth without histidine even with an empty prey</td><td>Autoactivation: a yeast protein may bind the bait DNA and switch on the reporter</td></tr><tr><td>Growth is lost when the bait DNA is mutated</td><td>The prey binds that exact sequence</td></tr><tr><td>Growth stops when a little 3-AT is added</td><td>The signal was weak or came from leaky <i>HIS3</i></td></tr></table></div>
+  <div class="two">
+    <div class="panel"><h2>Applications</h2><ul><li>Finding the transcription factors that bind a promoter or enhancer element</li><li>Testing whether a known protein binds a DNA sequence</li><li>Finding which bases are needed, by mutating the bait DNA</li><li>Mapping which transcription factors control which genes (gene regulatory networks)</li></ul></div>
+    <div class="panel"><h2>Limitations</h2><ul><li>Yeast proteins may bind the bait DNA and switch on the reporter</li><li>A protein that binds DNA only with a partner may be missed, because one prey is made in each cell</li><li>The prey may fold wrongly, or need a modification that yeast does not make</li><li>Binding in yeast does not prove binding in the original cells, so hits must be confirmed by EMSA and ChIP</li></ul></div>
+  </div>
+  <div class="panel"><h2>Exam-style questions</h2><h3>Multiple choice</h3><div id="quiz"></div><p id="score" class="note" aria-live="polite">Choose an answer to begin.</p>
+  <h3 style="margin-top:20px">Written answers</h3><p style="margin-bottom:8px">Write your own answer first, then open the model answer.</p><details><summary>Explain the principle of the yeast one-hybrid system.</summary><p>The DNA sequence of interest (the bait) is placed before a reporter gene such as <i>HIS3</i> and built into the yeast genome. Possible DNA-binding proteins (the prey) are joined to an activation domain (AD). If a prey binds the bait DNA, its AD is brought to the promoter and the reporter is switched on. The yeast then grow without histidine.</p></details><details><summary>How does the one-hybrid system differ from the two-hybrid system?</summary><p>In one-hybrid the bait is a DNA sequence placed in front of the reporter gene, and only one fusion protein is used: the prey joined to the AD. The prey must bind the DNA directly, so no BD is needed. It detects DNA–protein interactions, whereas two-hybrid detects protein–protein interactions.</p></details><details><summary>Why is a mutated bait DNA used as a control?</summary><p>The mutated bait differs from the normal bait only in the binding site. If the prey switches on the reporter with the normal bait but not with the mutated bait, it binds that sequence. If it works with both, the binding is not specific, or the effect comes from another part of the DNA.</p></details></div>
+</main>
+<footer>© 2026 Dr. Amrendra Mishra, GITAM University<br>Simplified teaching model. Results shown are typical examples, not measurements.</footer>
+<script>
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)').matches,PI=Math.PI;
+const cv=$('cv');let g=cv.getContext('2d'),T=0;
+const INK='#14213a',GREY='#64748b',BLUE='#2563eb',RED='#dc2626',GREEN='#15803d',PURP='#8b5cf6',PINK='#f472b6',SKY='#38bdf8',GOLD='#f59e0b';
+/* ---------- Drawing helpers (420 x 420 units) ---------- */
+const seg=(p,a,b)=>{const x=Math.min(1,Math.max(0,(p-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,wob=(i,a=3)=>still?0:a*Math.sin(T*1.4+i*2.1);
+const rnd=s=>{let a=s*7919+13;return()=>{a=(a*16807+11)%2147483647;return a/2147483647}};
+const fade=(al,f)=>{if(al<=0)return;g.save();g.globalAlpha*=al;f();g.restore()};
+const at=(x,y,r,f)=>{g.save();g.translate(x,y);g.rotate(r);f();g.restore()};
+function txt(s,x,y,o={}){fade(o.al??1,()=>{g.font=`${o.b?'700':'500'} ${o.z||14}px -apple-system,"Segoe UI",Roboto,sans-serif`;g.textAlign=o.c||'center';g.textBaseline='middle';const L=String(s).split('\n'),h=(o.z||14)*1.2;L.forEach((l,i)=>{const yy=y+(i-(L.length-1)/2)*h;if(!o.nohalo){g.strokeStyle=o.halo||'#fbfdff';g.lineWidth=4;g.lineJoin='round';g.strokeText(l,x,yy)}g.fillStyle=o.f||INK;g.fillText(l,x,yy)})})}
+function line(x1,y1,x2,y2,c=INK,w=2,d){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.setLineDash(d||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c=INK,w=2){line(x1,y1,x2,y2,c,w);const a=Math.atan2(y2-y1,x2-x1);g.fillStyle=c;g.beginPath();g.moveTo(x2+3*Math.cos(a),y2+3*Math.sin(a));g.lineTo(x2-8*Math.cos(a-.45),y2-8*Math.sin(a-.45));g.lineTo(x2-8*Math.cos(a+.45),y2-8*Math.sin(a+.45));g.fill()}
+function rr(x,y,w,h,r,f,s,lw=1.5){g.beginPath();g.roundRect(x,y,w,h,r);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function disc(x,y,r,f,s,lw=1.5){g.beginPath();g.arc(x,y,Math.max(0,r),0,7);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function helix(x0,x1,y,o={}){const a=o.a||8,w=o.w||38,c1=o.c1||BLUE,c2=o.c2||RED,k=2*PI/w,ph=o.ph||0;fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=6)line(x,y+a*Math.sin((x+ph)*k),x,y-a*Math.sin((x+ph)*k),'#94a3b8',1.3);for(const[c,s]of[[c1,1],[c2,-1]]){g.strokeStyle=c;g.lineWidth=o.lw||3;g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+s*a*Math.sin((x+ph)*k));g.stroke()}})}
+function duplex(x0,x1,y,o={}){fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=8)line(x,y,x,y+10,'#94a3b8',1.5);line(x0,y,x1,y,o.c1||BLUE,3.5);line(x0,y+10,x1,y+10,o.c2||BLUE,3.5)})}
+function wave(x0,x1,y,c,o={}){g.strokeStyle=c;g.lineWidth=o.lw||3;g.lineCap='round';g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+(o.a??4)*Math.sin((x-x0)/(o.w||9)));g.stroke()}
+const shade=(c,k)=>{const n=parseInt(c.slice(1),16);return'#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*k).toString(16).padStart(2,'0')).join('')};
+function blob(x,y,r,c,l,o={}){fade(o.al??1,()=>{const P=[[-.45,-.2,.62],[.4,-.3,.6],[.45,.28,.55],[-.35,.35,.58],[0,0,.75]];for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r+1.6,shade(c,.62));for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r,c);if(l)txt(l,x,y,{b:1,z:o.z||14,f:o.f||INK,nohalo:1})})}
+function ab(x,y,r=0,c='#16a34a',s=1){at(x,y,r,()=>{g.scale(s,s);const d=shade(c,.65);for(const q of[-1,1]){line(q*3,24,q*3,0,d,5);line(q*3,0,q*15,-17,d,5);line(q*10,2,q*20,-12,d,4);line(q*3,24,q*3,0,c,3);line(q*3,0,q*15,-17,c,3);line(q*10,2,q*20,-12,c,2)}})}
+function bead(x,y,r,l){const G=g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);G.addColorStop(0,'#f1f5f9');G.addColorStop(1,'#8391a5');disc(x,y,r,G,'#56657a');if(l)txt(l,x,y,{z:12,nohalo:1,b:1})}
+function star(x,y,r=8,c='#ea580c'){g.fillStyle=c;g.beginPath();for(let i=0;i<10;i++){const q=i%2?r*.45:r,a=i*PI/5-PI/2;g.lineTo(x+q*Math.cos(a),y+q*Math.sin(a))}g.fill()}
+function pac(x,y,r,c='#65a30d',dir=0){const m=still?.5:.25+.25*Math.abs(Math.sin(T*5));at(x,y,dir,()=>{g.fillStyle=c;g.strokeStyle=shade(c,.6);g.lineWidth=1.5;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,m,2*PI-m);g.closePath();g.fill();g.stroke()})}
+function gel(x,y,w,h,xs,o={}){const G=g.createLinearGradient(0,y,0,y+h);G.addColorStop(0,'#e3e6ea');G.addColorStop(1,'#eef0f3');g.fillStyle=G;g.fillRect(x,y,w,h);g.strokeStyle='#94a3b8';g.lineWidth=1.5;g.strokeRect(x,y,w,h);if(!o.nowell)for(const a of xs)rr(a-(o.lw||16),y+5,2*(o.lw||16),6,1,'#b6bfca')}
+function band(x,y,w,h,al=1){if(al<=.01)return;g.save();g.globalAlpha*=Math.min(1,al);g.shadowColor='#1b2230';g.shadowBlur=h;g.fillStyle='#1b2230';g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,h/2);g.fill();g.restore()}
+function smear(x,y0,y1,w,al,pk=.5){if(al<=0||y1<=y0)return;g.save();g.globalAlpha*=al;const G=g.createLinearGradient(0,y0,0,y1);G.addColorStop(0,'#1b223000');G.addColorStop(pk,'#1b2230');G.addColorStop(1,'#1b223000');g.fillStyle=G;g.fillRect(x-w/2,y0,w,y1-y0);g.restore()}
+function brack(x,y0,y1,c=INK){line(x,y0,x+7,y0,c);line(x+7,y0,x+7,y1,c);line(x,y1,x+7,y1,c)}
+/* Extra canvases for the "try it" tools */
+const views=[];
+function view(id,W,H,draw){const c=$(id);c.style.aspectRatio=W+'/'+H;const r=()=>{const w=c.clientWidth,k=Math.min(3,devicePixelRatio||1);if(!w)return;c.width=Math.round(w*k);c.height=Math.round(w*k*H/W);const old=g;g=c.getContext('2d');g.setTransform(c.width/W,0,0,c.width/W,0,0);draw();g=old};views.push(r);return r}
+addEventListener('resize',()=>views.forEach(f=>f()));
+const pressed=(box,b)=>[...box.children].forEach(x=>x.setAttribute('aria-pressed',x==b));
+
+/* ---------- This technique ---------- */
+const START='Show the idea',C={dna:'n',prey:'a',med:'his'};
+const ADc='#fb923c',PR='#f9a8d4',BDc='#38bdf8',NM={a:'TF-A',b:'TF-B',e:''};
+const two=()=>false,on=()=>C.dna=='n'&&C.prey=='a';
+/* reporter gene with three copies of the bait DNA */
+function promo(y,mut){line(20,y,400,y,INK,3);for(let i=0;i<3;i++){const x=42+i*46;rr(x,y-14,40,28,4,mut?'#e2e8f0':'#c7f0d8','#475569');if(mut)line(x+3,y+11,x+37,y-11,'#b91c1c',2)}arrow(215,y-14,215,y-36);arrow(215,y-36,245,y-36);rr(235,y-16,145,32,4,'#fde68a','#b45309');txt('Reporter (HIS3)',307,y,{z:14,b:1,nohalo:1})}
+const pol=(x,y,al)=>blob(x,y,17,'#86efac','Pol II',{z:11,al});
+const fuse=(x,y,n,c)=>{line(x+12,y,x+46,y-3,'#7c2d12',3);if(n)blob(x,y,23,c,n,{z:12});blob(x+50,y-3,18,ADc,'AD',{z:12})};
+function mrna(y,p,n=4){for(let i=0;i<n;i++)fade(seg(p,.55+i*.07,.75+i*.07),()=>wave(250,385,y+i*15,RED,{a:2.5,w:6,lw:2.5}))}
+const STEPS=[
+{nav:'Idea',title:'Let a protein find its DNA',act:['A transcription factor needs two abilities: to <b>bind the DNA</b>, and to <b>start transcription</b>.','The part that starts transcription is the <b>activation domain (AD)</b>.'],why:'In this method we add a strong AD to the protein. The protein only has to <b>bind the DNA</b>. If it does, the AD switches on the gene next to it.',
+draw(p){const y=250,a=seg(p,.1,.45);promo(y);at(mix(-110,0,a),mix(-110,0,a),0,()=>fuse(108,y-34,'Protein',PR));pol(mix(360,212,seg(p,.4,.65)),mix(110,y-34,seg(p,.4,.65)),seg(p,.35,.5));mrna(y+34,p);txt('DNA sequence',108,y+32,{z:13});txt('Protein binds the DNA. AD starts transcription.',210,375,{b:1,al:seg(p,.75,.95)})}},
+{nav:'Bait DNA',title:'Put the DNA before a reporter gene',act:['Place several copies of your DNA sequence (the <b>bait</b>) before the <i>HIS3</i> reporter.','Build this into a yeast chromosome.'],why:'The bait here is <b>DNA, not a protein</b>. Several copies give a stronger signal. A second reporter, <i>lacZ</i>, can carry the same bait DNA.',
+ch:[['dna','Which bait DNA do you use?',{n:'Normal sequence',m:'Mutated sequence (control)'},{n:'The DNA element you want to study.',m:'The binding site is changed, so a specific protein can no longer bind.'}]],
+draw(p){const a=seg(p,.15,.6),y=mix(100,230,a),m=C.dna=='m';if(a<1){line(20,230,400,230,'#94a3b8',6);g.fillStyle='#fbfdfd'}promo(y,m);txt(m?'mutated bait DNA (3 copies)':'bait DNA (3 copies)',111,y+34,{z:13,b:1});fade(seg(p,.65,.85),()=>{line(8,230,20,230,'#94a3b8',6);line(400,230,412,230,'#94a3b8',6);txt('Now part of a yeast chromosome',210,320,{b:1})})}},
+{nav:'Prey',title:'Join possible binding proteins to the AD',act:['Join many cDNAs to the AD gene in a plasmid. This is the <b>prey library</b>.','Put the library into the bait yeast. Each cell gets a different prey.'],why:'Only <b>one hybrid protein</b> (prey + AD) is made, hence the name <b>one-hybrid</b>. No separate DNA-binding domain is needed, because the prey must bind the DNA itself.',
+draw(p){['TF-A','TF-B','Other'].forEach((n,i)=>{const y=95+i*85,a=seg(p,.08+i*.12,.45+i*.12);if(a>.98)line(180,y,235,y,'#7c2d12',3);blob(mix(85,175,a),y,27,[PR,'#d6d3d1','#c4b5fd'][i],n,{z:12.5});blob(mix(335,240,a),y,22,ADc,'AD')});txt('Each yeast cell makes one of these',210,335,{b:1,al:seg(p,.75,.95)});txt('The prey plasmid carries LEU2 (a common example)',210,362,{z:13,al:seg(p,.75,.95)})}},
+{nav:'Binding',title:'Does the prey bind the bait DNA?',act:['Inside the yeast nucleus, the prey meets the bait DNA.','A prey that binds stays at the promoter with its AD.'],why:'If the prey binds, its AD brings in the transcription machinery and the <b>reporter is switched on</b>. If not, the AD never reaches the promoter.',
+ch:[['prey','Which prey is in this yeast cell?',{a:'TF-A',b:'TF-B',e:'Empty prey (AD only)'},{a:'A protein that binds the normal bait sequence.',b:'A protein that binds a different sequence.',e:'A control: the AD alone cannot find the DNA.'}]],
+draw(p){rr(8,30,404,330,40,'#fdf6ea','#d9a65a',3);const y=250,a=seg(p,.1,.5);promo(y,C.dna=='m');const h=on();fuse(h?mix(200,111,a):200+wob(1,8),h?mix(90,y-34,a):100+wob(2,6),NM[C.prey],C.prey=='a'?PR:'#d6d3d1');if(h){pol(mix(360,212,seg(p,.45,.65)),mix(120,y-34,seg(p,.45,.65)),seg(p,.4,.55));mrna(y+34,p,4)}txt(C.dna=='m'?'mutated bait DNA':'bait DNA',111,y+32,{z:13});txt(h?'Reporter ON':'Reporter OFF',210,385,{b:1,z:17,f:h?GREEN:'#b91c1c',al:seg(p,.75,.9)})}},
+{nav:'Selection',title:'Grow the yeast on selective medium',act:['Spread the yeast on plates that lack certain nutrients.','Add X-gal to detect the second reporter, <i>lacZ</i>.'],why:'This yeast strain cannot make its own histidine, because its normal <i>HIS3</i> gene does not work. It grows without histidine only if the <b><i>HIS3</i> reporter</b> is on. A few interacting cells can therefore be found among millions.',
+ch:[['med','Which plate do you use?',{ctl:'Control plate (with histidine)',his:'Plate without histidine',xgal:'Control plate + X-gal'},{ctl:'Selects only for yeast with the prey plasmid.',his:'Selects for an active HIS3 reporter.',xgal:'β-Galactosidase from lacZ turns X-gal blue.'}]],
+draw(p){plate(210,205,150,seg(p,.1,.8));txt({ctl:'With histidine',his:'Without histidine',xgal:'With histidine + X-gal'}[C.med],210,378,{b:1});txt('All plates also lack Leu, to keep the prey plasmid',210,400,{z:12.5,f:GREY})}},
+{nav:'Result',title:'Interpret and confirm',act:['Compare your strain with a positive control and an empty-prey control.','If the prey came from a library, isolate its plasmid and sequence it to identify the protein.'],why:'Growth is indirect evidence: it shows that a <b>reporter is on</b>. The empty-prey control shows that the bait does not switch it on alone. A second method must confirm the interaction.',
+draw(p){const X=[90,210,330],a=seg(p,.1,.7),G=[1,0,on()?1:0];['Positive\ncontrol','Bait +\nempty prey','Your\nstrain'].forEach((t,i)=>txt(t,X[i],55,{b:i==2}));[['Control plate',[1,1,1],0],['No histidine',G,0],['X-gal',[1,1,1],1]].forEach(([n,v,x],r)=>{const y=125+r*92;rr(30,y-32,360,64,12,'#f7efd9','#c9b98d');v.forEach((q,i)=>{if(q)colony(X[i],y,22*a,x&&G[i]?'#3b82f6':'#fffdf5')});txt(n,210,y+43,{z:12.5,f:GREY})});txt(on()?'Grows without histidine and turns blue':'No growth without histidine, stays white',210,392,{b:1,al:seg(p,.75,.95)})}}];
+function colony(x,y,r,c){if(r<1)return;const G=g.createRadialGradient(x-r*.3,y-r*.3,r*.1,x,y,r);G.addColorStop(0,'#ffffff');G.addColorStop(.35,c);G.addColorStop(1,shade(c,.86));disc(x,y,r,G,shade(c,.72),1)}
+function plate(x,y,R,a){disc(x,y,R,'#eef2f6','#94a3b8',2.5);disc(x,y,R-9,'#f7efd9','#d6c79c',1.5);if(C.med=='his'&&!on()){txt('No colonies',x,y,{al:a,f:GREY,z:16});return}const r=rnd(8);for(let i=0;i<30;i++){const q=r()*6.28,d=Math.sqrt(r())*(R-28),s=6+r()*5;colony(x+d*Math.cos(q),y+d*Math.sin(q),s*a,C.med=='xgal'&&on()?'#3b82f6':'#fffdf5')}}
+function result(){if(on())return['<b>Growth without histidine and blue colonies:</b> both reporters are on, so TF-A binds the bait DNA.','Now go back to step 2 and use the mutated DNA. If the binding is specific, growth should stop.','Confirm with EMSA (<i>in vitro</i>) and ChIP (in cells).'];
+ if(C.prey=='e')return['<b>No growth without histidine.</b> This is the correct result for an empty prey: the AD alone does not switch on the reporter.','Growth here would mean that a yeast protein binds the bait DNA.'];
+ if(C.prey=='a')return['<b>No growth without histidine.</b> TF-A cannot bind the mutated sequence. Together with growth on the normal bait, this shows that the binding is <b>specific</b>.'];
+ return['<b>No growth without histidine.</b> No binding between TF-B and this DNA was detected.','This may be a false negative: the prey may be folded wrongly, or may need a partner protein to bind DNA.']}
+const QZ=[["In the one-hybrid system, the bait is…",["a protein joined to a DNA-binding domain","a DNA sequence placed before the reporter","an antibody"],1,"The prey is a protein joined to the activation domain."],
+["Why is it called one-hybrid?",["Only one yeast cell is used","Only one reporter can be used","Only one fusion protein is needed"],2,"The prey joined to the AD is the only hybrid protein."],
+["The bait yeast grow without histidine even with an empty prey. The likely reason is…",["a yeast protein binds the bait DNA and switches on the reporter","the prey plasmid was lost","the medium contains no leucine"],0,"This is autoactivation. 3-AT can suppress it if it is weak."],
+["TF-A gives growth with the normal bait but not with the mutated bait. This shows that…",["the yeast are dead","TF-A binds that DNA sequence specifically","TF-A does not enter the nucleus"],1,"Only the binding site differs between the two strains."],
+["Which method best confirms that the protein binds this site in its own cells?",["Western blot","Yeast two-hybrid","ChIP"],2,"ChIP tests binding in the original cells. EMSA tests binding <i>in vitro</i>."]];
+/* 3-AT activity */
+const RW=[['Empty prey',c=>Math.max(0,.6*(1-c/30))],['TF-B',c=>Math.max(0,.6*(1-c/30))],['TF-A',c=>Math.max(0,1-c/105)]];
+const v1=view('v1',440,300,()=>{rr(10,10,420,280,24,'#eef2f6','#94a3b8',2.5);rr(20,20,400,260,18,'#f7efd9','#d6c79c');const c=+$('t1').value;RW.forEach(([n,f],i)=>{const y=70+i*78,v=f(c);txt(n,45,y,{c:'left',b:1,halo:'#f7efd9'});for(let j=0;j<4;j++)if(v>.04)colony(185+j*62,y,24*Math.sqrt(v)*(1-j*.13),'#fffdf5')})});
+function rd(){const c=+$('t1').value;$('kv').textContent=c+' mM';$('msg').innerHTML=c<30?'<b>Too little.</b> Yeast grow even with an empty prey, because <i>HIS3</i> is slightly leaky. You cannot tell which prey binds.':c<=60?'<b>Good choice.</b> The background is gone and only TF-A still grows: it binds the bait DNA.':'<b>Too much.</b> Even the true signal becomes weak, and real partners may be missed.';v1()}$('t1').oninput=rd;rd();
+/* ---------- Controls ---------- */
+const LAST=STEPS.length-1,C0={...C};let cur=0,p=0,auto=false,hold=0,held=false;
+const val=v=>typeof v=='function'?v():v,dur=()=>STEPS[cur].dur||6;
+function info(){const s=STEPS[cur];let h=`<h2>${cur+1}. ${s.title}</h2><h3>What happens</h3><ul>${val(s.act).map(x=>`<li>${x}</li>`).join('')}</ul><h3>The principle</h3><p>${val(s.why)}</p>`;
+ for(const[k,q,o,m]of s.ch||[])h+=`<div class="choice"><b>${q}</b><div class="row">${Object.entries(o).map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${C[k]==v}">${t}</button>`).join('')}</div><p style="margin-top:8px">${m[C[k]]}</p></div>`;
+ if(cur==LAST){h+=`<h3>What your result means</h3><ul>${result().map(x=>`<li>${x}</li>`).join('')}</ul>`;if(Object.keys(C).some(k=>C[k]!=C0[k]))h+='<div class="row"><button id="reset" class="go">Reset the experiment</button></div>'}
+ $('info').innerHTML=h;cv.setAttribute('aria-label','Animation: '+s.title);
+ [...$('nav').children].forEach((b,i)=>i==cur?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ $('back').disabled=cur==0;$('next').disabled=cur==LAST}
+// The first step waits for a click before anything moves
+function setHeld(v){held=v;$('next').textContent=v?START:'Next step';$('replay').disabled=v}
+function go(i,run=auto){cur=i;setHeld(i==0&&!run);p=still&&!held?1:0;hold=0;info();if(still)frame()}
+function setAuto(v){auto=v;$('auto').setAttribute('aria-pressed',v);$('auto').textContent=v?'Pause':'Play all'}
+$('nav').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}">${i+1}. ${s.nav}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){setAuto(false);go(+b.dataset.i)}};
+$('back').onclick=()=>{setAuto(false);go(cur-1)};$('next').onclick=()=>{if(held){go(0,true);return}setAuto(false);go(cur+1)};$('replay').onclick=()=>go(cur,true);if(still)$('auto').hidden=true;
+$('auto').onclick=()=>{setAuto(!auto);if(auto&&(held||cur==LAST&&p>=1))go(0)};
+$('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='reset'){Object.assign(C,C0);go(0);return}
+ C[b.dataset.k]=b.dataset.v;go(cur,true);$('info').querySelector(`[data-k=${b.dataset.k}][data-v=${b.dataset.v}]`).focus()};
+function frame(){const w=cv.clientWidth,r=Math.min(3,devicePixelRatio||1),W=Math.round(w*r);if(!W)return;if(cv.width!=W||cv.height!=W){cv.width=W;cv.height=W}
+ g.setTransform(W/420,0,0,W/420,0,0);g.clearRect(0,0,420,420);STEPS[cur].draw(p);$('bar').style.width=p*100+'%'}
+let last=0;
+function loop(t){const dt=Math.min(.1,(t-last)/1000);last=t;T+=dt;if(!held)p=Math.min(1,p+dt/dur());
+ if(auto&&p>=1){hold+=dt;if(hold>5){if(cur<LAST)go(cur+1);else setAuto(false)}}frame();requestAnimationFrame(loop)}
+/* ---------- Questions ---------- */
+const ans=[];
+$('quiz').innerHTML=QZ.map((q,i)=>`<div class="q"><p>${i+1}. ${q[0]}</p><div class="row">${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join('')}</div><p id="fb${i}" aria-live="polite"></p></div>`).join('');
+$('quiz').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.q,ok=+b.dataset.o==QZ[i][2];if(ans[i]===undefined)ans[i]=ok;
+ for(const x of b.parentNode.children)x.className='';b.className=ok?'right':'wrong';$('fb'+i).textContent=ok?'Correct. '+QZ[i][3]:'Not quite; try again.';
+ const n=ans.filter(x=>x!==undefined).length;$('score').textContent=n<QZ.length?`${n} of ${QZ.length} answered.`:`First-try score: ${ans.filter(Boolean).length} of ${QZ.length}.`};
+go(0);views.forEach(f=>f());
+if(still)addEventListener('resize',frame);else requestAnimationFrame(t=>{last=t;loop(t)});
+</script>
+</body>
+</html>

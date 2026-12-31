@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this teaching resource, please cite it as below."
+type: software
+title: "Methods in Molecular Biology: Interactive Theory"
+abstract: "Interactive web pages for an undergraduate theory course on methods used to study gene regulation and molecular interactions. Developed with AI assistance (Claude, Anthropic)."
+authors:
+  - family-names: "Mishra"
+    given-names: "Amrendra"
+    affiliation: "GITAM University"
+version: "1.0"
+date-released: "2026-12-31"
+keywords:
+  - "molecular biology"
+  - "gene regulation"
+  - "DNA-protein interactions"
+  - "protein-protein interactions"
+  - "undergraduate teaching"
+  - "interactive simulation"
+url: "https://amrendramishra009-dot.github.io/Methods-in-Molecular-Biology/"
+repository-code: "https://github.com/amrendramishra009-dot/Methods-in-Molecular-Biology"

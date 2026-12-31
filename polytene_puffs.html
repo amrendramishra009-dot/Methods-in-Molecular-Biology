@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drosophila Polytene Chromosome Puffs: Interactive Theory</title>
+<style>
+:root{--bg:#f3f6fa;--panel:#fff;--elev:#e9eff6;--line:#c2cddb;--text:#14213a;--muted:#46556b;--teal:#0f766e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+main,header,footer{max-width:1120px;margin:0 auto}
+header a{color:var(--teal);font-size:.92rem}
+h1{font-size:1.5rem}h2{font-size:1.2rem;margin-bottom:8px}h3{font-size:.95rem;margin:14px 0 4px;color:var(--teal)}
+p,li{color:var(--muted)}ul{padding-left:20px}li{margin:3px 0}b{color:var(--text)}
+button,select{font:inherit;color:var(--text);background:var(--elev);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--teal)}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true],button[aria-current=step],.go{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#nav button{padding:6px 11px;font-size:.88rem}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+canvas{display:block;width:100%;margin:0 auto;background:#fbfdff;border:1px solid var(--line);border-radius:10px}
+#cv{max-width:500px;aspect-ratio:1}
+.bar{height:4px;background:var(--elev);border-radius:2px;margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--teal);border-radius:2px}
+.note{border-left:3px solid var(--teal);padding-left:12px;margin-top:12px;color:var(--text)}
+.choice{background:var(--elev);border-radius:8px;padding:12px;margin-top:14px}.choice .row{margin:8px 0 0}.choice button{background:var(--panel);text-align:left}
+.choice button[aria-pressed=true]{background:var(--teal)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td{color:var(--muted)}td:first-child{color:var(--text)}
+.q{border-top:1px solid var(--line);padding:12px 0}.q p:first-child{color:var(--text)}
+.q .right{background:#dcfce7;border-color:#16a34a}.q .wrong{background:#ffe4e6;border-color:#e11d48}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer}details p{margin-top:8px}
+footer{padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.9rem;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}.two .panel{margin-bottom:0}.two{margin-bottom:16px}
+.tool{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+label{display:block;color:var(--text);font-size:.95rem;margin:8px 0}input[type=range]{width:100%;accent-color:var(--teal);display:block;margin-top:4px}
+input[type=number]{font:inherit;width:100%;padding:7px 10px;border:1px solid #7a8aa0;border-radius:8px;background:#fff;color:var(--text)}
+.seq{font:600 .95rem/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:var(--text)}
+@media(max-width:820px){.grid,.tool{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← All methods</a>
+  <h1>Drosophila Polytene Chromosome Puffs</h1>
+  <p>Giant chromosomes in the salivary glands of fly larvae let you see gene activity under a light microscope. Follow them in nine steps: how they form, how they are mapped, how a puff opens, and how a hormone controls the order of puffs.</p>
+  <nav class="row" id="nav" aria-label="Steps"></nav>
+</header>
+<main>
+  <div class="grid">
+    <div class="panel">
+      <canvas id="cv" role="img" aria-label="Animation of this step"></canvas>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="row"><button id="back">Back</button><button id="replay">Replay</button><button id="next" class="go">Next step</button><button id="auto" aria-pressed="false">Play all</button></div>
+    </div>
+    <div class="panel" id="info" aria-live="polite"></div>
+  </div>
+  <div class="panel">
+<h2>Try it: the ecdysone time course</h2>
+<div class="tool"><div><canvas id="v1" role="img" aria-label="Chromosome arm 3L with puffs"></canvas><canvas id="v2" style="margin-top:10px" role="img" aria-label="Line chart of puff size against time"></canvas></div>
+<div><p>Move through the 12 hours after ecdysone is added. Then block protein synthesis and compare.</p><label>Time after ecdysone: <b id="tv"></b><input type="range" id="t1" min="0" max="12" step="0.5" value="0"></label>
+<div class="row" id="cx"><button data-v="0" aria-pressed="true">Ecdysone only</button><button data-v="1" aria-pressed="false">Ecdysone + cycloheximide</button></div><p id="msg" class="note" aria-live="polite"></p><p style="font-size:.88rem;margin-top:8px">The curves are drawn to show the typical pattern. They are not measured values. 74EF and 75B are close neighbours; they are drawn a little further apart here so that you can see both.</p></div></div>
+  </div>
+  <div class="panel"><h2>Note: the role of ecdysone</h2>
+    <p>Ecdysone is the <b>moulting hormone</b> of insects. It is a steroid hormone. In this experiment it is the signal that switches genes on and off in a fixed order.</p>
+    <h3>In the insect</h3>
+    <ul><li>It is released in pulses, mainly from the prothoracic gland. Other tissues convert it to its more active form, <b>20-hydroxyecdysone</b>.</li><li>Each pulse starts a developmental step, such as a larval moult. A large pulse at the end of the third instar starts pupa formation (metamorphosis).</li><li><b>Juvenile hormone</b> influences the outcome. When it is high, the larva moults into another larva. When it is low, metamorphosis can begin.</li></ul>
+    <h3>In the salivary gland chromosomes</h3>
+    <ul><li>Here “ecdysone” is short for the active form, 20-hydroxyecdysone.</li><li><b>Direct effect:</b> ecdysone binds its receptor (EcR/USP), and the complex switches on the early genes (74EF, 75B). The glue gene puff at 68C regresses.</li><li><b>Indirect effect:</b> the early genes make proteins that switch on the late genes (71E) and switch off the early genes.</li></ul>
+    <h3>Why it matters</h3>
+    <p>It was early, visible evidence that a <b>steroid hormone acts by regulating transcription</b>. Human steroid hormones, such as oestrogen and cortisol, also work through receptors that bind DNA.</p>
+    <p class="note"><b>In one sentence:</b> ecdysone binds the EcR/USP receptor and activates early genes, whose proteins then activate late genes, giving the ordered sequence of puffs that accompanies metamorphosis.</p></div>
+  <div class="panel tw"><h2>Puffs and their genes</h2><table><tr><th>Region</th><th>When it puffs</th><th>What the genes make</th></tr><tr><td>68C</td><td>Late third instar, before the ecdysone pulse</td><td>Glue proteins (<i>Sgs3</i>, <i>Sgs7</i>, <i>Sgs8</i>)</td></tr><tr><td>2B5 (on X)</td><td>Early, after ecdysone</td><td>Broad: transcription factors with zinc fingers</td></tr><tr><td>74EF</td><td>Early, after ecdysone</td><td>E74: a transcription factor</td></tr><tr><td>75B</td><td>Early, after ecdysone</td><td>E75: a nuclear receptor protein</td></tr><tr><td>71E</td><td>Late, after ecdysone</td><td>A cluster of late genes for small secreted proteins</td></tr><tr><td>67B</td><td>Heat shock</td><td>Small heat shock proteins (Hsp22, 23, 26, 27)</td></tr><tr><td>63B</td><td>Heat shock</td><td>Hsp83, a member of the Hsp90 family</td></tr><tr><td>87A and 87C (on 3R)</td><td>Heat shock; the largest puffs</td><td>Hsp70, a chaperone that helps proteins refold</td></tr><tr><td>93D (on 3R)</td><td>Heat shock</td><td>A non-coding RNA (<i>hsrω</i>), not a protein</td></tr></table></div>
+  <div class="panel tw"><h2>Key experiments and what they proved</h2><table><tr><th>Observation or experiment</th><th>What it showed</th></tr><tr><td>Banding is nearly the same in different tissues, but puffs differ (Beermann, 1952, in <i>Chironomus</i>)</td><td>Tissues have the same genome but use different genes</td></tr><tr><td>Injected ecdysone produces specific puffs (Clever and Karlson, 1960, in <i>Chironomus</i>)</td><td>A hormone can act at the level of genes</td></tr><tr><td>Heat produces new puffs within minutes (Ritossa, 1962)</td><td>The environment can quickly change transcription</td></tr><tr><td>³H-uridine collects in puffs</td><td>Puffs are sites of RNA synthesis</td></tr><tr><td>Actinomycin D prevents puffing and labelling</td><td>Puffing depends on transcription</td></tr><tr><td>With cycloheximide, early puffs form but late puffs do not (Ashburner, 1974)</td><td>Early genes respond directly; late genes need new proteins</td></tr></table></div>
+  <div class="panel tw"><h2>Key terms</h2><table><tr><th>Term</th><th>Meaning</th></tr><tr><td>Polytene</td><td>“Many threads”: many DNA copies lying side by side</td></tr><tr><td>Endoreduplication</td><td>DNA replication without cell division</td></tr><tr><td>Chromocentre</td><td>The joined centromeric heterochromatin of all chromosomes</td></tr><tr><td>Band / interband</td><td>Compact, dark region / less compact, pale region</td></tr><tr><td>Puff</td><td>A region, usually one or a few bands, that has opened and is strongly transcribed</td></tr><tr><td>Balbiani ring</td><td>A very large puff, first seen in <i>Chironomus</i> larvae</td></tr><tr><td>Regression</td><td>The shrinking of a puff when transcription stops</td></tr></table>
+  </div>
+  <div class="panel tw"><h2>How to read the result</h2><table><tr><th>What you see</th><th>What it means</th></tr><tr><td>Five long arms and one very short arm joined at one point</td><td>A complete squash: X, 2L, 2R, 3L, 3R and chromosome 4, joined at the chromocentre</td></tr><tr><td>Dark bands</td><td>Tightly packed chromatin with more DNA</td></tr><tr><td>Pale interbands</td><td>Less compact chromatin</td></tr><tr><td>A swollen, pale, diffuse region (puff)</td><td>Chromatin has opened and genes there are being transcribed strongly</td></tr><tr><td>Silver grains over a puff after ³H-uridine labelling</td><td>New RNA is being made there</td></tr><tr><td>The puff pattern changes with time or treatment</td><td>Different genes are switched on and off; the DNA itself has not changed</td></tr></table></div>
+  <div class="two">
+    <div class="panel"><h2>Applications</h2><ul><li>Classic evidence that transcription is regulated by hormones and by stress</li><li>The Ashburner model of the ecdysone response: a hormone switches on early genes, whose proteins control late genes</li><li>Discovery of the heat shock response, which led to heat shock proteins</li><li>Mapping genes to bands by in situ hybridisation, and locating chromatin proteins by antibody staining</li></ul></div>
+    <div class="panel"><h2>Limitations</h2><ul><li>Works only in tissues with polytene chromosomes, such as the salivary glands of fly larvae</li><li>Low resolution: one band or puff can contain several genes</li><li>Some active genes do not form a visible puff</li><li>Squashing can stretch or break the arms, so puff sizes must be compared in many nuclei</li><li>It shows that a region is active, but not which protein controls it</li></ul></div>
+  </div>
+  <div class="panel"><h2>Exam-style questions</h2><h3>Multiple choice</h3><div id="quiz"></div><p id="score" class="note" aria-live="polite">Choose an answer to begin.</p>
+  <h3 style="margin-top:20px">Written answers</h3><p style="margin-bottom:8px">Write your own answer first, then open the model answer.</p><details><summary>What are polytene chromosomes and how do they form?</summary><p>They are giant interphase chromosomes made by repeated DNA replication without mitosis (endoreduplication). In Drosophila salivary glands about ten rounds give roughly 1000 copies of each homologue. The copies stay aligned side by side, and the two homologues are also paired. Compact regions lie next to each other and form dark bands; less compact regions form pale interbands. The centromeric heterochromatin is under-replicated and joins into the chromocentre.</p></details><details><summary>Describe the structural and molecular changes that occur when a puff forms.</summary><p>A signal activates a transcription factor, which binds near its target genes in a compact band. The chromatin of the many aligned copies unfolds from a compact state into open loops. RNA polymerase II transcribes the loops, and new RNA with its bound proteins collects there. The region therefore swells and stains pale. When transcription stops, the chromatin packs again and the puff regresses. The DNA sequence and the band position do not change.</p></details><details><summary>How would you show that a puff is a site of transcription?</summary><p>Incubate the glands briefly with ³H-uridine, which is built into RNA, then squash and do autoradiography. Silver grains collect over the puffs. The signal is lost if RNase is used or if transcription is blocked with actinomycin D. RNA polymerase II can also be located there with an antibody.</p></details><details><summary>Explain the Ashburner model of ecdysone action.</summary><p>Ecdysone binds its receptor. The complex switches on a small set of early genes, such as those at 74EF and 75B, and at first holds the late genes off. The early genes code for regulatory proteins. As these accumulate, they do two things: they switch on the late genes, such as those at 71E, and they switch off the early genes. This explains the order of the puffs. Cycloheximide supports the model: early puffs form without new protein, but they do not regress, and late puffs do not form.</p></details><details><summary>What did heat shock puffs teach us about gene regulation?</summary><p>In 1962 Ritossa saw that heat produces a new set of puffs within minutes, while most existing puffs regress. This showed that the environment can quickly change which genes are transcribed. The puffed regions were later found to carry genes for heat shock proteins, many of which are chaperones that protect or refold damaged proteins. The activator is heat shock factor, which forms trimers and binds heat shock elements.</p></details><details><summary>Why is the puff pattern evidence for differential gene expression?</summary><p>Cells of one animal have the same DNA and nearly the same banding pattern. The puffs, however, differ between tissues, between developmental stages and after treatments. Because puffs are sites of RNA synthesis, the differences show that the same genome is transcribed differently in different conditions.</p></details></div>
+</main>
+<footer>© 2026 Dr. Amrendra Mishra, GITAM University<br>Simplified teaching model. Results shown are typical examples, not measurements.</footer>
+<script>
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)').matches,PI=Math.PI;
+const cv=$('cv');let g=cv.getContext('2d'),T=0;
+const INK='#14213a',GREY='#64748b',BLUE='#2563eb',RED='#dc2626',GREEN='#15803d',PURP='#8b5cf6',PINK='#f472b6',SKY='#38bdf8',GOLD='#f59e0b';
+/* ---------- Drawing helpers (420 x 420 units) ---------- */
+const seg=(p,a,b)=>{const x=Math.min(1,Math.max(0,(p-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,wob=(i,a=3)=>still?0:a*Math.sin(T*1.4+i*2.1);
+const rnd=s=>{let a=s*7919+13;return()=>{a=(a*16807+11)%2147483647;return a/2147483647}};
+const fade=(al,f)=>{if(al<=0)return;g.save();g.globalAlpha*=al;f();g.restore()};
+const at=(x,y,r,f)=>{g.save();g.translate(x,y);g.rotate(r);f();g.restore()};
+function txt(s,x,y,o={}){fade(o.al??1,()=>{g.font=`${o.b?'700':'500'} ${o.z||14}px -apple-system,"Segoe UI",Roboto,sans-serif`;g.textAlign=o.c||'center';g.textBaseline='middle';const L=String(s).split('\n'),h=(o.z||14)*1.2;L.forEach((l,i)=>{const yy=y+(i-(L.length-1)/2)*h;if(!o.nohalo){g.strokeStyle=o.halo||'#fbfdff';g.lineWidth=4;g.lineJoin='round';g.strokeText(l,x,yy)}g.fillStyle=o.f||INK;g.fillText(l,x,yy)})})}
+function line(x1,y1,x2,y2,c=INK,w=2,d){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.setLineDash(d||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c=INK,w=2){line(x1,y1,x2,y2,c,w);const a=Math.atan2(y2-y1,x2-x1);g.fillStyle=c;g.beginPath();g.moveTo(x2+3*Math.cos(a),y2+3*Math.sin(a));g.lineTo(x2-8*Math.cos(a-.45),y2-8*Math.sin(a-.45));g.lineTo(x2-8*Math.cos(a+.45),y2-8*Math.sin(a+.45));g.fill()}
+function rr(x,y,w,h,r,f,s,lw=1.5){g.beginPath();g.roundRect(x,y,w,h,r);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function disc(x,y,r,f,s,lw=1.5){g.beginPath();g.arc(x,y,Math.max(0,r),0,7);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function helix(x0,x1,y,o={}){const a=o.a||8,w=o.w||38,c1=o.c1||BLUE,c2=o.c2||RED,k=2*PI/w,ph=o.ph||0;fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=6)line(x,y+a*Math.sin((x+ph)*k),x,y-a*Math.sin((x+ph)*k),'#94a3b8',1.3);for(const[c,s]of[[c1,1],[c2,-1]]){g.strokeStyle=c;g.lineWidth=o.lw||3;g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+s*a*Math.sin((x+ph)*k));g.stroke()}})}
+function duplex(x0,x1,y,o={}){fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=8)line(x,y,x,y+10,'#94a3b8',1.5);line(x0,y,x1,y,o.c1||BLUE,3.5);line(x0,y+10,x1,y+10,o.c2||BLUE,3.5)})}
+function wave(x0,x1,y,c,o={}){g.strokeStyle=c;g.lineWidth=o.lw||3;g.lineCap='round';g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+(o.a??4)*Math.sin((x-x0)/(o.w||9)));g.stroke()}
+const shade=(c,k)=>{const n=parseInt(c.slice(1),16);return'#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*k).toString(16).padStart(2,'0')).join('')};
+function blob(x,y,r,c,l,o={}){fade(o.al??1,()=>{const P=[[-.45,-.2,.62],[.4,-.3,.6],[.45,.28,.55],[-.35,.35,.58],[0,0,.75]];for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r+1.6,shade(c,.62));for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r,c);if(l)txt(l,x,y,{b:1,z:o.z||14,f:o.f||INK,nohalo:1})})}
+function ab(x,y,r=0,c='#16a34a',s=1){at(x,y,r,()=>{g.scale(s,s);const d=shade(c,.65);for(const q of[-1,1]){line(q*3,24,q*3,0,d,5);line(q*3,0,q*15,-17,d,5);line(q*10,2,q*20,-12,d,4);line(q*3,24,q*3,0,c,3);line(q*3,0,q*15,-17,c,3);line(q*10,2,q*20,-12,c,2)}})}
+function bead(x,y,r,l){const G=g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);G.addColorStop(0,'#f1f5f9');G.addColorStop(1,'#8391a5');disc(x,y,r,G,'#56657a');if(l)txt(l,x,y,{z:12,nohalo:1,b:1})}
+function star(x,y,r=8,c='#ea580c'){g.fillStyle=c;g.beginPath();for(let i=0;i<10;i++){const q=i%2?r*.45:r,a=i*PI/5-PI/2;g.lineTo(x+q*Math.cos(a),y+q*Math.sin(a))}g.fill()}
+function pac(x,y,r,c='#65a30d',dir=0){const m=still?.5:.25+.25*Math.abs(Math.sin(T*5));at(x,y,dir,()=>{g.fillStyle=c;g.strokeStyle=shade(c,.6);g.lineWidth=1.5;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,m,2*PI-m);g.closePath();g.fill();g.stroke()})}
+function gel(x,y,w,h,xs,o={}){const G=g.createLinearGradient(0,y,0,y+h);G.addColorStop(0,'#e3e6ea');G.addColorStop(1,'#eef0f3');g.fillStyle=G;g.fillRect(x,y,w,h);g.strokeStyle='#94a3b8';g.lineWidth=1.5;g.strokeRect(x,y,w,h);if(!o.nowell)for(const a of xs)rr(a-(o.lw||16),y+5,2*(o.lw||16),6,1,'#b6bfca')}
+function band(x,y,w,h,al=1){if(al<=.01)return;g.save();g.globalAlpha*=Math.min(1,al);g.shadowColor='#1b2230';g.shadowBlur=h;g.fillStyle='#1b2230';g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,h/2);g.fill();g.restore()}
+function smear(x,y0,y1,w,al,pk=.5){if(al<=0||y1<=y0)return;g.save();g.globalAlpha*=al;const G=g.createLinearGradient(0,y0,0,y1);G.addColorStop(0,'#1b223000');G.addColorStop(pk,'#1b2230');G.addColorStop(1,'#1b223000');g.fillStyle=G;g.fillRect(x-w/2,y0,w,y1-y0);g.restore()}
+function brack(x,y0,y1,c=INK){line(x,y0,x+7,y0,c);line(x+7,y0,x+7,y1,c);line(x,y1,x+7,y1,c)}
+/* Extra canvases for the "try it" tools */
+const views=[];
+function view(id,W,H,draw){const c=$(id);c.style.aspectRatio=W+'/'+H;const r=()=>{const w=c.clientWidth,k=Math.min(3,devicePixelRatio||1);if(!w)return;c.width=Math.round(w*k);c.height=Math.round(w*k*H/W);const old=g;g=c.getContext('2d');g.setTransform(c.width/W,0,0,c.width/W,0,0);draw();g=old};views.push(r);return r}
+addEventListener('resize',()=>views.forEach(f=>f()));
+const pressed=(box,b)=>[...box.children].forEach(x=>x.setAttribute('aria-pressed',x==b));
+
+/* ---------- This technique ---------- */
+const START='Take out the glands',C={rep:'r10',tr:'ecd',chx:'no',lab:'uri'};
+const PF={'63B':63.4,'67B':67.4,'68C':68.6,'71E':71.8,'74EF':74.8,'75B':76};
+const bandsP=(()=>{const r=rnd(11),a=[];for(let i=0;i<150;i++)a.push(r()<.52?.35+.6*r():.06+.1*r());return a})();
+function ecd(t,cx){const e=(a)=>cx?seg(t,0,4)*a:seg(t,0,4)*(1-seg(t,4.5,9))*a;return{'68C':1-seg(t,0,4),'74EF':e(.95),'75B':e(1),'71E':cx?0:seg(t,4,9)*.9}}
+const state=()=>({none:{'68C':1},ecd:ecd(4),heat:{'63B':.75,'67B':.9}}[C.tr]);
+function chromo(cx,cy,len,s,o={}){const N=150,f=i=>{const u=i/N,x=cx-len/2+len*u,y=cy+(o.bend??14)*Math.sin(u*PI*2);return[x,y]},pos=i=>61+20*i/N,w0=o.w||15;let L={};
+ for(let i=0;i<N;i++){const[x,y]=f(i),[X,Y]=f(i+1);let z=0;for(const k in s){const d=(pos(i)-PF[k])/.55,v=s[k]*Math.exp(-d*d);if(v>z)z=v}const w=w0*(1+1.25*z)+(z>.1?Math.sin(i*2.6)*1.3*z:0),b=bandsP[i]*(1-z*.72)+z*.2,a=Math.atan2(Y-y,X-x);at(x,y,a,()=>{g.fillStyle='#ede4fb';g.beginPath();g.roundRect(-.3,-w,len/N+1,2*w,3);g.fill();g.fillStyle=`rgba(91,33,182,${b})`;g.beginPath();g.roundRect(-.3,-w,len/N+.9,2*w,3);g.fill()})}
+ for(const k in PF){const i=Math.round((PF[k]-61)/20*N),[x,y]=f(i);L[k]=[x,y]}return L}
+function gland(x,y,r){at(x,y,r,()=>{for(let i=0;i<9;i++)for(const q of[-1,1])disc(q*8,-40+i*10,9,'#fde9c8','#b98a4a',1);for(let i=0;i<9;i++)for(const q of[-1,1])disc(q*8,-40+i*10,4,'#c4b5fd','#6d28d9',1)})}
+const grains=(L,s,al)=>{const r=rnd(3);for(const k in s)if(s[k]>.1)for(let i=0;i<46*s[k];i++){const a=r()*6.28,d=Math.sqrt(r())*28;fade(al,()=>disc(L[k][0]+d*Math.cos(a)*.6,L[k][1]+d*Math.sin(a),1.7,'#111827'))}};
+/* Aligned DNA copies: folded where a band will be, straight in the interbands */
+const KN=[[70,96],[128,140],[166,206],[236,250],[276,300],[332,344]];
+function copies(k,yc,h,col='#6d28d9'){const n=Math.min(k,64),lw=n>20?1.3:2;for(let i=0;i<n;i++){const y=n<2?yc:yc-h/2+h*i/(n-1);line(40,y,380,y,'#a78bfa',lw);g.strokeStyle=col;g.lineWidth=n>20?2:2.4;for(const[a,b]of KN){g.beginPath();for(let x=a;x<=b;x+=2)g.lineTo(x,y+(x/2%2?1:-1)*(n>20?1.6:4.5));g.stroke()}}}
+/* One chromosome arm, from the chromocentre outwards */
+function armP(q,L,w,seed,hi){const r=rnd(seed);let x=210+10*Math.cos(q),y=205+10*Math.sin(q),e=[];for(let i=0;i<60;i++){const b=q+.55*Math.sin(i/60*4+seed),nx=x+Math.cos(b)*L/60,ny=y+Math.sin(b)*L/60,v=r()<.5?.45+.5*r():.08;at(x,y,b,()=>{g.fillStyle='#ede4fb';g.fillRect(-.3,-w,L/60+1,2*w);g.fillStyle=`rgba(91,33,182,${v})`;g.fillRect(-.3,-w,L/60+.8,2*w);if(hi)for(const s of[-1,1]){g.fillStyle='#ea580c';g.fillRect(-.3,s*(w+2)-1,L/60+1,2)}});x=nx;y=ny}return[x,y]}
+const box=(x,y,w,h,t,f,s,al=1)=>fade(al,()=>{rr(x-w/2,y-h/2,w,h,8,f,s,2);txt(t,x,y,{z:13,b:1,nohalo:1})});
+const STEPS=[
+{nav:'Glands',title:'Take the salivary glands from a third-instar larva',act:['Choose a large third-instar larva that has left its food and is crawling up the wall of the bottle.','Hold the body and pull the mouth hooks. The pair of salivary glands comes out with the head.','Keep the glands in saline, and remove the fat attached to them.'],
+why:'Three things make this tissue ideal. The gland cells are <b>very large</b>. They stop dividing early, but go on <b>copying their DNA</b> as the larva grows, so their chromosomes become giant. They are also <b>very active</b>: they make glue proteins that later fix the pupa to a surface.</p><p style="margin-top:8px">These are <b>interphase</b> chromosomes. Normal interphase chromosomes are too thin to see one by one.',
+draw(p){const a=seg(p,.1,.65);g.fillStyle='#f5efdf';g.strokeStyle='#a89263';g.lineWidth=2;g.beginPath();g.ellipse(210,130,165,48,0,0,7);g.fill();g.stroke();for(let i=0;i<9;i++){const x=85+i*32,h=48*Math.sqrt(1-((x-210)/165)**2);line(x,130-h+4,x,130+h-4,'#ddd0ad',1.5)}line(52,126,44,130,'#111',4);line(52,134,44,130,'#111',4);txt('third-instar larva',230,65);for(const q of[-1,1])at(mix(125,170+(q>0?90:0),a),mix(130+q*15,290,a),mix(PI/2,q*.15,a),()=>{const k=mix(.72,1,a);g.scale(k,k);gland(0,0,0)});txt('salivary glands\n(each purple dot is a giant nucleus)',210,375,{al:seg(p,.65,.9)})}},
+{nav:'Copying',title:'How a giant chromosome forms',act:['The cell copies its DNA but does not divide. This is called <b>endoreduplication</b>.','The new copies do not separate. They stay side by side, in exact register.','The two homologous chromosomes also lie together (somatic pairing).'],
+why:'Each round doubles the number of copies: 2, 4, 8, 16… After ten rounds there are 2¹⁰ = <b>1024 copies</b> of each homologue. This is an approximate figure, and not every nucleus reaches it. One DNA molecule folds more tightly at certain places. When a thousand copies lie in register, these tight places line up and become a <b>visible dark band</b>.</p><p style="margin-top:8px">Not all DNA is copied equally. The heterochromatin near the centromeres is copied much less.',
+ch:[['rep','How many rounds of copying?',{r1:'1 round',r5:'5 rounds',r10:'10 rounds'},{r1:'Two copies. The folded places are far too small to see.',r5:'32 copies. A banding pattern starts to appear.',r10:'1024 copies. The bands are clear under a light microscope.'}]],dur:7,
+draw(p){const N={r1:1,r5:5,r10:10}[C.rep],r=Math.floor(N*seg(p,.08,.8)+.02),k=2**r,h=Math.min(150,k<2?0:14*(k-1));copies(k,205,h);txt('Round '+r,120,55,{b:1,z:17});txt(k+(k>1?' copies':' copy'),300,55,{b:1,z:17,f:'#6d28d9'});fade(seg(p,.82,.96),()=>{if(N>1){arrow(186,320,186,290);txt('folded places line up:\na band',150,345,{b:1,z:13});arrow(318,320,318,290);txt('interband',318,338,{z:13})}else txt('zigzag = tightly folded place',210,300,{z:13})});if(k>64)txt('(64 of the copies are drawn)',210,392,{z:12,f:GREY})}},
+{nav:'Signal',title:'Give the cells a signal',act:['Keep the living glands in culture medium and apply a treatment. For the hormone, the active form, <b>20-hydroxyecdysone</b>, is used.','Near the end, add ³H-uridine to one set for a few minutes, to label new RNA.','Keep an untreated gland as the control.'],
+why:'Every cell has the same DNA, but signals decide <b>which genes are transcribed</b>. Ecdysone, the moulting hormone, enters the nucleus and binds its receptor. Heat activates the heat shock factor.',
+ch:[['tr','What do you do to the glands?',{none:'No treatment',ecd:'Ecdysone, 4 hours',heat:'Heat shock, 37 °C'},{none:'Late third-instar glands are making glue proteins.',ecd:'The hormone that starts metamorphosis.',heat:'Flies normally live at about 25 °C, so 37 °C is a stress.'}]],
+draw(p){rr(70,150,280,170,24,C.tr=='heat'?'#ffe8dc':'#e6f4fb','#7a8aa0',2);gland(165,235,-.15);gland(255,235,.15);const a=seg(p,.15,.7);if(C.tr=='ecd')for(let i=0;i<14;i++){const x=95+(i*67)%230;disc(x+wob(i),mix(40-i*4,175+(i*41)%120,a),5,GOLD,'#92400e',1)}if(C.tr=='heat'){for(let i=0;i<5;i++)wave(100+i*50,130+i*50,mix(400,340,a),'#ea580c',{a:4,w:5});txt(Math.round(mix(25,37,a))+' °C',210,110,{z:26,b:1,f:'#c2410c'})}txt({none:'Untreated glands',ecd:'Ecdysone (yellow) enters the cells',heat:'Heat shock'}[C.tr],210,55,{b:1,al:C.tr=='ecd'?seg(p,.7,.9):1})}},
+{nav:'Squash',title:'Stain and squash',act:['<b>Fix</b> the glands in acetic acid. This stops all activity and preserves the puffs.','<b>Stain</b> with aceto-orcein for several minutes.','Add a cover slip, tap it to spread the arms, then <b>press straight down</b> without sliding.'],
+why:'Orcein colours chromatin reddish purple. More chromatin in one place gives a darker colour. The acid also softens the cells, so pressure bursts the nuclei and brings each whole chromosome into <b>one focal plane</b>. If the cover slip slides, the arms stretch or break and the bands cannot be read.',
+draw(p){const a=seg(p,.25,.75);rr(40,330,340,14,2,'#dbeafe','#7a8aa0');rr(90,mix(110,314,seg(p,.05,.3)),240,8,2,'#bfdbfecc','#7a8aa0');const r=rnd(2);disc(210,205,mix(48,95,a),'#ede9fe','#8b5cf6',1.5);for(let i=0;i<5;i++){const q=i*1.257-1.4+wob(i,.02),L=mix(26,88,a);let x=210,y=205;for(let j=0;j<22;j++){const u=j/22,b=(1-a)*Math.sin(j*.9+i)*1.4,nx=210+Math.cos(q+b)*L*u,ny=205+Math.sin(q+b)*L*u;line(x,y,nx,ny,j%2?'#6d28d9':'#c4b5fd',9);x=nx;y=ny}}disc(210,205,9,'#4c1d95');txt('Five long arms spread from the chromocentre',210,385,{al:seg(p,.75,.95)})}},
+{nav:'Map',title:'Find your way on the chromosomes',act:['Look for the <b>chromocentre</b>, the point where all the centromeres are joined.','Identify the five long arms (X, 2L, 2R, 3L, 3R) and the tiny chromosome 4.','Match the bands with a printed map.'],
+why:'Drosophila has only four pairs of chromosomes. Homologues are paired, so you see one set of arms. Bridges divided the map into <b>102 numbered divisions</b>, each with sections <b>A to F</b>. An address such as <b>75B</b> means division 75, section B, on arm 3L.</p><p style="margin-top:8px">The next steps follow arm <b>3L</b> (orange outline), because it carries early, late and heat shock puffs.',
+draw(p){const A=[['X','1–20',-2.75,1],['2L','21–40',-1.85,2],['2R','41–60',-.75,3],['3L','61–80',.25,4],['3R','81–100',1.75,5]];const a=seg(p,.05,.5);A.forEach(([n,v,q,sd],i)=>{const[x,y]=armP(q,40+110*a,9,sd,n=='3L'&&p>.75);const lx=Math.max(34,Math.min(384,x+Math.cos(q)*26)),ly=y+Math.sin(q)*24;txt(n+'\n'+v,lx,ly,{z:13,b:1,al:seg(p,.45+i*.04,.6+i*.04)})});armP(2.75,20,7,6);txt('4\n101–102',145,252,{z:13,b:1,al:seg(p,.6,.75)});disc(210,205,14,'#4c1d95');fade(seg(p,.75,.9),()=>{arrow(305,330,224,220);txt('chromocentre',318,345,{b:1})})}},
+{nav:'Bands',title:'Look closely at bands and interbands',act:['Find arm 3L and look at one small region at high magnification.','Compare the dark bands with the pale interbands.'],
+why:'About <b>95% of the euchromatic DNA is in the bands</b> and only about 5% is in the interbands. In a band the chromatin of every copy is tightly folded. In an interband it is extended, so there is less DNA at that place and it stains weakly. Estimates of the total range from about 3500 to 5000 bands, depending on how they are counted.</p><p style="margin-top:8px">The pattern is <b>nearly the same in every tissue</b>, so a band is a fixed address. A band is <b>not</b> the same as one gene: it may hold several genes, and genes also lie in interbands.',
+draw(p){chromo(210,85,370,{},{w:15,bend:6});const a=seg(p,.15,.5);fade(a,()=>{rr(196,62,30,46,3,null,'#ea580c',2.5);line(196,108,40,170,'#ea580c',1.5,[4,4]);line(226,108,380,170,'#ea580c',1.5,[4,4]);copies(22,235,120)});txt('61',32,120,{z:12});txt('80',388,120,{z:12});fade(seg(p,.5,.75),()=>{arrow(186,330,186,302);txt('Band\nfolded chromatin\nabout 95% of the DNA',130,362,{z:13});arrow(318,330,318,302);txt('Interband\nextended chromatin\nabout 5% of the DNA',318,362,{z:13})})}},
+{nav:'Puff opens',title:'What happens inside a puff',act:['The signal activates a <b>transcription factor</b>, which binds near its target gene.','The folded chromatin of all the copies unfolds into <b>open loops</b>.','<b>RNA polymerase II</b> transcribes the loops, and new RNA collects there.'],
+why:()=>({ecd:'Ecdysone enters the nucleus and binds its receptor, a pair of proteins called <b>EcR and USP</b>. The complex binds DNA beside the early genes and switches them on.',heat:'Heat damages proteins. <b>Heat shock factor (HSF)</b> then forms groups of three, binds <b>heat shock elements</b> in the DNA, and switches on the heat shock genes within minutes.',none:'Before the ecdysone pulse, the glue genes at <b>68C</b> are active in this tissue. The same genes are off in other tissues, where 68C shows no puff.'}[C.tr])+'</p><p style="margin-top:8px">The puff is swollen because the loops take up more space, and because <b>RNA and its proteins</b> gather there. It stains pale because the same DNA is spread over a larger area. When transcription stops, the loops fold again and the puff <b>regresses</b>. The DNA sequence does not change.',dur:9,
+draw(p){const b=seg(p,.12,.3),a=seg(p,.32,.65),r=seg(p,.65,.92),nm={ecd:'EcR/USP',heat:'HSF',none:'TF'}[C.tr];const Y=(i,u)=>205+(i-4)*10+(i-4+(i==4?.35:0))*a*19*Math.sin(PI*u)**.8;
+ for(let i=0;i<9;i++){g.strokeStyle='#7c3aed';g.lineWidth=2.4;g.lineJoin='round';g.beginPath();g.moveTo(30,205+(i-4)*10);g.lineTo(130,205+(i-4)*10);for(let x=130;x<=300;x+=2){const u=(x-130)/170;g.lineTo(x,Y(i,u)+(x/2%2?1:-1)*3.6*(1-a))}g.lineTo(390,205+(i-4)*10);g.stroke()}
+ for(let i=0;i<9;i+=2)for(let j=0;j<3;j++){const u=.25+j*.25,x=130+170*u,y=Y(i,u),s=i<4?-1:1;fade(seg(p,.55,.7),()=>{fade(r,()=>wave(x,x+(10+j*9)*r,y+s*9,RED,{a:2,w:3,lw:2}));disc(x,y,5.5,'#86efac','#15803d',1.5)})}
+ for(let i=0;i<9;i+=4)blob(122,mix(205+(i-4)*10-120,205+(i-4)*10,b),11,GOLD,'',{al:b});txt(nm,92,130,{b:1,f:'#92400e',al:b});if(b>.9)line(100,140,116,158,'#92400e',1.5);
+ txt(p<.3?'1. Folded chromatin: genes off':p<.62?'2. The activator binds and loops open':'3. RNA polymerase II makes RNA: this is a puff',210,40,{b:1,z:15});fade(seg(p,.7,.9),()=>{disc(95,352,6,'#86efac','#15803d',1.5);txt('RNA polymerase II',108,352,{c:'left',z:13});wave(258,284,352,RED,{a:2,w:3,lw:2});txt('new RNA',292,352,{c:'left',z:13})});txt({ecd:'Example: 75B after ecdysone',heat:'Example: 67B after heat shock',none:'Example: 68C in an untreated gland'}[C.tr],210,388,{z:13,f:GREY})}},
+{nav:'Hormone order',title:'Why puffs appear in a fixed order',act:['Ecdysone and its receptor switch on a few <b>early genes</b> directly (74EF, 75B).','The early genes make regulatory proteins.','These proteins switch on the <b>late genes</b> (71E) and switch their own early genes <b>off</b>.'],
+why:'This is the <b>Ashburner model</b> (1974). One hormone starts a chain of events, and each stage makes the regulators for the next. The hormone–receptor complex also holds late genes off at first, so they wait until enough early protein is present.</p><p style="margin-top:8px"><b>How it was tested:</b> cycloheximide stops protein synthesis but not transcription. A puff that still appears must be switched on directly by the hormone and its receptor.',
+ch:[['chx','Do you block protein synthesis?',{no:'No',yes:'Yes, with cycloheximide'},{no:'Early puffs grow, then regress as the late puffs grow.',yes:'Early puffs grow but do not regress. Late puffs do not form.'}]],dur:8,
+draw(p){const x=C.chx=='yes',s=(a,b)=>seg(p,a,b),R='#b91c1c';box(210,50,250,40,'Ecdysone + receptor','#fef3c7','#b45309');fade(s(.12,.25),()=>arrow(210,72,210,108,GREEN,3));box(210,132,250,44,'Early genes ON (74EF, 75B)','#fed7aa','#c2410c',s(.18,.32));
+ fade(s(.36,.46),()=>arrow(210,156,210,196,x?'#94a3b8':GREEN,3));box(210,220,250,44,x?'No early proteins':'Early regulatory proteins',x?'#e2e8f0':'#dcfce7',x?'#64748b':GREEN,s(.42,.55));if(x)fade(s(.42,.55),()=>{line(196,166,224,188,R,4);line(224,166,196,188,R,4);txt('cycloheximide',300,177,{z:13,b:1,f:R})});
+ if(!x){fade(s(.6,.7),()=>arrow(210,244,210,288,GREEN,3));box(210,312,250,44,'Late genes ON (71E)','#e9d5ff','#7e22ce',s(.66,.78));fade(s(.8,.92),()=>{line(85,220,45,220,R,3);line(45,220,45,132,R,3);line(45,132,76,132,R,3);line(78,121,78,143,R,3);txt('switched\noff later',44,90,{z:13,b:1,f:R})})}else{box(210,312,250,44,'Late genes stay OFF','#e2e8f0','#64748b',s(.66,.78))}
+ txt(x?'Early puffs remain. No late puffs.':'Early puffs regress. Late puffs form.',210,375,{b:1,z:15,al:s(.88,1)});if(!x)txt('Green arrow: switches on    Red bar: switches off',210,400,{z:12,f:GREY,al:s(.88,1)})}},
+{nav:'Evidence',title:'Find the puffs and prove that they make RNA',act:['Scan arm 3L for regions that are swollen and pale, and read their addresses.','<b>Autoradiography:</b> coat the ³H-uridine slide with photographic emulsion and keep it in the dark. Radioactive RNA produces black silver grains above it.','Compare with the untreated and actinomycin D controls.'],
+why:'A swollen region only <b>suggests</b> activity. Uridine is built mainly into RNA, so grains show where <b>RNA was being made</b>. If actinomycin D removes the grains, they came from transcription. If RNase removes them, the labelled molecule was RNA.',
+ch:[['lab','Which slide do you look at?',{stain:'Orcein stain only',uri:'³H-uridine',act:'³H-uridine + actinomycin D'},{stain:'Shows the shape of the chromosome.',uri:'Black grains mark newly made RNA.',act:'Actinomycin D blocks transcription, so it is a control.'}]],dur:5,
+draw(p){const s0=state(),a=seg(p,.05,.6),s={};for(const k in s0)s[k]=s0[k]*a*(C.lab=='act'?.15:1);const L=chromo(210,200,370,s,{w:16});if(C.lab=='uri')grains(L,s,seg(p,.6,.85));const ks=Object.keys(s0).filter(k=>s0[k]>.3);if(C.lab!='act')ks.forEach((k,i)=>fade(seg(p,.6,.9),()=>{const up=i%2,y=up?L[k][1]-95:L[k][1]+95;arrow(L[k][0],y,L[k][0],L[k][1]+(up?-46:46));txt(k,L[k][0],y+(up?-14:14),{b:1})}));txt(C.lab=='act'?{none:'Untreated',ecd:'Ecdysone',heat:'Heat shock'}[C.tr]+' + actinomycin D':{none:'Untreated: the glue gene region is active',ecd:'Ecdysone: early puffs',heat:'Heat shock puffs'}[C.tr],210,40,{b:1});if(C.lab=='act')txt('No transcription: puffs shrink and no grains appear',210,345,{al:a});if(C.lab=='uri')txt('Black grains = new RNA',210,375,{al:a})}}];
+function result(){const m=[{none:'<b>68C is puffed.</b> It carries genes for the glue proteins that fix the pupa to a surface.',ecd:'<b>74EF and 75B are puffed.</b> These are early ecdysone genes, which code for regulatory proteins. The glue gene puff at 68C has regressed.',heat:'<b>63B and 67B are puffed.</b> They carry heat shock protein genes. The largest heat shock puffs, 87A and 87C, are on another arm (3R). Most other puffs regress.'}[C.tr]];
+ m.push({stain:'The stain shows a change in <b>structure</b>. To prove transcription, look at the ³H-uridine slide.',uri:'Grains over the puffs show that the open regions are <b>making RNA</b>.',act:'Without transcription there are no grains and the puffs shrink. The signal therefore depended on <b>transcription</b>.'}[C.lab]);m.push('Now change the signal in step 3. The bands stay the same, but the puffs move.');return m}
+const QZ=[["Polytene chromosomes are formed by…",["joining of different chromosomes end to end","repeated DNA replication without cell division","loss of histones"],1,"The copies remain aligned side by side."],
+["Which labelled molecule shows transcription in a puff?",["³H-uridine","³H-thymidine","³⁵S-methionine"],0,"Uridine is built into RNA. Thymidine would label DNA and methionine would label protein."],
+["Early puffs appear in the presence of cycloheximide. This means that…",["they are caused by heat","they do not contain genes","they do not need new protein synthesis"],2,"Ecdysone and its receptor activate the early genes directly."],
+["Two tissues of one fly have different puffs mainly because they…",["contain different genes","have different chromosome numbers","express different genes"],2,"The DNA is the same. Its regulation is different."],
+["Why do bands become visible in polytene chromosomes?",["Folded regions of about a thousand copies lie in register","Each band is one very large gene","Orcein stains only active genes"],0,"One folded region is too small to see. A thousand of them side by side form a dark band."],
+["What does the address 75B mean?",["A band 75 µm from the centromere","The 75th gene on chromosome B","Division 75, section B of the map"],2,"The Drosophila map has 102 numbered divisions, each with sections A to F."],
+["Why does a puff stain paler than a band?",["Its DNA has been removed","The same DNA is spread over a larger area","It contains no protein"],1,"The chromatin unfolds into loops. No DNA is lost."],
+["In the Ashburner model, early gene proteins…",["switch on late genes and switch off early genes","break down ecdysone","copy the DNA again"],0,"This explains why early puffs regress as late puffs appear."]];
+let cx=0;const COLS={'68C':'#2563eb','74EF':'#c2410c','75B':'#15803d','71E':'#9333ea'};
+const v1=view('v1',420,170,()=>{const s=ecd(+$('t1').value,cx),L=chromo(210,85,390,s,{w:13,bend:8});for(const k in COLS)if(s[k]>.25)txt(k,L[k][0]+({'74EF':-7,'75B':9}[k]||0),L[k][1]+(k=='75B'||k=='68C'?50:-50),{b:1,z:13})});
+const v2=view('v2',420,230,()=>{const X=t=>50+t*27,Y=v=>185-v*145;line(50,185,374,185,'#94a3b8',1);for(let t=0;t<=12;t+=2)txt(t,X(t),199,{z:12,f:GREY});txt('Hours after ecdysone',212,217,{z:12,f:GREY});at(18,112,-PI/2,()=>txt('Puff size',0,0,{z:12,f:GREY}));txt('large',44,40,{z:11,f:GREY,c:'right'});txt('none',44,185,{z:11,f:GREY,c:'right'});
+ for(const k in COLS){g.strokeStyle=COLS[k];g.lineWidth=2;g.beginPath();for(let t=0;t<=12;t+=.2)g.lineTo(X(t),Y(ecd(t,cx)[k]));g.stroke()}
+ const t=+$('t1').value;line(X(t),30,X(t),185,INK,1,[4,3]);const s=ecd(t,cx);for(const k in COLS)disc(X(t),Y(s[k]),4.5,COLS[k],'#fff',2);
+ Object.keys(COLS).forEach((k,i)=>{line(70+i*82,14,86+i*82,14,COLS[k],3);txt(k,92+i*82,14,{c:'left',z:12})})});
+function rd(){const t=+$('t1').value;$('tv').textContent=t+' h';$('msg').innerHTML=cx?(t<1?'Cycloheximide stops all new protein synthesis. Move the time forward.':t<5?'<b>Early puffs still form</b>, so they do not need new protein.':'<b>Early puffs do not regress and the late puff (71E) never forms.</b> Both events need proteins made from the early genes.'):(t<1?'Before the hormone acts, the glue gene puff at 68C is large.':t<=4.5?'<b>Early puffs</b> (74EF, 75B) grow while 68C regresses.':t<9?'Early puffs regress as the <b>late puff</b> (71E) grows.':'<b>Late puffs</b> are now active. The early proteins switched them on and switched their own genes off.');v1();v2()}
+$('t1').oninput=rd;$('cx').onclick=e=>{const b=e.target.closest('button');if(b){cx=+b.dataset.v;pressed($('cx'),b);rd()}};rd();
+/* ---------- Controls ---------- */
+const LAST=STEPS.length-1,C0={...C};let cur=0,p=0,auto=false,hold=0,held=false;
+const val=v=>typeof v=='function'?v():v,dur=()=>STEPS[cur].dur||6;
+function info(){const s=STEPS[cur];let h=`<h2>${cur+1}. ${s.title}</h2><h3>What happens</h3><ul>${val(s.act).map(x=>`<li>${x}</li>`).join('')}</ul><h3>The principle</h3><p>${val(s.why)}</p>`;
+ for(const[k,q,o,m]of s.ch||[])h+=`<div class="choice"><b>${q}</b><div class="row">${Object.entries(o).map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${C[k]==v}">${t}</button>`).join('')}</div><p style="margin-top:8px">${m[C[k]]}</p></div>`;
+ if(cur==LAST){h+=`<h3>What your result means</h3><ul>${result().map(x=>`<li>${x}</li>`).join('')}</ul>`;if(Object.keys(C).some(k=>C[k]!=C0[k]))h+='<div class="row"><button id="reset" class="go">Reset the experiment</button></div>'}
+ $('info').innerHTML=h;cv.setAttribute('aria-label','Animation: '+s.title);
+ [...$('nav').children].forEach((b,i)=>i==cur?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ $('back').disabled=cur==0;$('next').disabled=cur==LAST}
+// The first step waits for a click before anything moves
+function setHeld(v){held=v;$('next').textContent=v?START:'Next step';$('replay').disabled=v}
+function go(i,run=auto){cur=i;setHeld(i==0&&!run);p=still&&!held?1:0;hold=0;info();if(still)frame()}
+function setAuto(v){auto=v;$('auto').setAttribute('aria-pressed',v);$('auto').textContent=v?'Pause':'Play all'}
+$('nav').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}">${i+1}. ${s.nav}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){setAuto(false);go(+b.dataset.i)}};
+$('back').onclick=()=>{setAuto(false);go(cur-1)};$('next').onclick=()=>{if(held){go(0,true);return}setAuto(false);go(cur+1)};$('replay').onclick=()=>go(cur,true);if(still)$('auto').hidden=true;
+$('auto').onclick=()=>{setAuto(!auto);if(auto&&(held||cur==LAST&&p>=1))go(0)};
+$('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='reset'){Object.assign(C,C0);go(0);return}
+ C[b.dataset.k]=b.dataset.v;go(cur,true);$('info').querySelector(`[data-k=${b.dataset.k}][data-v=${b.dataset.v}]`).focus()};
+function frame(){const w=cv.clientWidth,r=Math.min(3,devicePixelRatio||1),W=Math.round(w*r);if(!W)return;if(cv.width!=W||cv.height!=W){cv.width=W;cv.height=W}
+ g.setTransform(W/420,0,0,W/420,0,0);g.clearRect(0,0,420,420);STEPS[cur].draw(p);$('bar').style.width=p*100+'%'}
+let last=0;
+function loop(t){const dt=Math.min(.1,(t-last)/1000);last=t;T+=dt;if(!held)p=Math.min(1,p+dt/dur());
+ if(auto&&p>=1){hold+=dt;if(hold>5){if(cur<LAST)go(cur+1);else setAuto(false)}}frame();requestAnimationFrame(loop)}
+/* ---------- Questions ---------- */
+const ans=[];
+$('quiz').innerHTML=QZ.map((q,i)=>`<div class="q"><p>${i+1}. ${q[0]}</p><div class="row">${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join('')}</div><p id="fb${i}" aria-live="polite"></p></div>`).join('');
+$('quiz').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.q,ok=+b.dataset.o==QZ[i][2];if(ans[i]===undefined)ans[i]=ok;
+ for(const x of b.parentNode.children)x.className='';b.className=ok?'right':'wrong';$('fb'+i).textContent=ok?'Correct. '+QZ[i][3]:'Not quite; try again.';
+ const n=ans.filter(x=>x!==undefined).length;$('score').textContent=n<QZ.length?`${n} of ${QZ.length} answered.`:`First-try score: ${ans.filter(Boolean).length} of ${QZ.length}.`};
+go(0);views.forEach(f=>f());
+if(still)addEventListener('resize',frame);else requestAnimationFrame(t=>{last=t;loop(t)});
+</script>
+</body>
+</html>

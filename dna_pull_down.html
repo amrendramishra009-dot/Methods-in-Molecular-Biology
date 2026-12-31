@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DNA Pull-Down Assay: Interactive Theory</title>
+<style>
+:root{--bg:#f3f6fa;--panel:#fff;--elev:#e9eff6;--line:#c2cddb;--text:#14213a;--muted:#46556b;--teal:#0f766e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+main,header,footer{max-width:1120px;margin:0 auto}
+header a{color:var(--teal);font-size:.92rem}
+h1{font-size:1.5rem}h2{font-size:1.2rem;margin-bottom:8px}h3{font-size:.95rem;margin:14px 0 4px;color:var(--teal)}
+p,li{color:var(--muted)}ul{padding-left:20px}li{margin:3px 0}b{color:var(--text)}
+button,select{font:inherit;color:var(--text);background:var(--elev);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--teal)}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true],button[aria-current=step],.go{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#nav button{padding:6px 11px;font-size:.88rem}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+canvas{display:block;width:100%;margin:0 auto;background:#fbfdff;border:1px solid var(--line);border-radius:10px}
+#cv{max-width:500px;aspect-ratio:1}
+.bar{height:4px;background:var(--elev);border-radius:2px;margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--teal);border-radius:2px}
+.note{border-left:3px solid var(--teal);padding-left:12px;margin-top:12px;color:var(--text)}
+.choice{background:var(--elev);border-radius:8px;padding:12px;margin-top:14px}.choice .row{margin:8px 0 0}.choice button{background:var(--panel);text-align:left}
+.choice button[aria-pressed=true]{background:var(--teal)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td{color:var(--muted)}td:first-child{color:var(--text)}
+.q{border-top:1px solid var(--line);padding:12px 0}.q p:first-child{color:var(--text)}
+.q .right{background:#dcfce7;border-color:#16a34a}.q .wrong{background:#ffe4e6;border-color:#e11d48}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer}details p{margin-top:8px}
+footer{padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.9rem;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}.two .panel{margin-bottom:0}.two{margin-bottom:16px}
+.tool{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+label{display:block;color:var(--text);font-size:.95rem;margin:8px 0}input[type=range]{width:100%;accent-color:var(--teal);display:block;margin-top:4px}
+input[type=number]{font:inherit;width:100%;padding:7px 10px;border:1px solid #7a8aa0;border-radius:8px;background:#fff;color:var(--text)}
+.seq{font:600 .95rem/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:var(--text)}
+@media(max-width:820px){.grid,.tool{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← All methods</a>
+  <h1>DNA Pull-Down Assay</h1>
+  <p>Uses a known DNA sequence as bait to catch the proteins that bind it. Biotin on the DNA holds it to streptavidin beads. The captured proteins are identified by Western blot or mass spectrometry.</p>
+  <nav class="row" id="nav" aria-label="Steps"></nav>
+</header>
+<main>
+  <div class="grid">
+    <div class="panel">
+      <canvas id="cv" role="img" aria-label="Animation of this step"></canvas>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="row"><button id="back">Back</button><button id="replay">Replay</button><button id="next" class="go">Next step</button><button id="auto" aria-pressed="false">Play all</button></div>
+    </div>
+    <div class="panel" id="info" aria-live="polite"></div>
+  </div>
+  <div class="panel">
+<h2>Try it: choose the washing strength</h2>
+<div class="tool"><canvas id="v1" role="img" aria-label="Bar chart of protein left on the beads"></canvas>
+<div><p>Salt weakens the attraction between proteins and the negative DNA backbone. Find a wash that removes the background but keeps your transcription factor (TF).</p><label>NaCl in the wash: <b id="kv"></b><input type="range" id="t1" min="50" max="1000" step="25" value="50"></label><p id="msg" class="note" aria-live="polite"></p><p style="font-size:.88rem;margin-top:8px">The best salt concentration differs for each protein. These values show a typical pattern.</p></div></div>
+  </div>
+  <div class="panel tw"><h2>Try it: find the specific proteins in mass spectrometry data</h2><p>The table gives the number of peptides found with each bait (example values). Mark every protein that is a candidate for sequence-specific binding.</p><table id="mt" style="margin-top:8px"></table><div class="row"><button id="mc" class="go">Check my answer</button></div><p id="mm" class="note" aria-live="polite">Compare the two baits for each protein.</p></div>
+  <div class="panel tw"><h2>Western blot or mass spectrometry?</h2><table><tr><th></th><th>Western blot</th><th>Mass spectrometry</th></tr><tr><td>Question</td><td>Does this protein bind my DNA?</td><td>Which proteins bind my DNA?</td></tr><tr><td>What you must know first</td><td>A suspected protein</td><td>Nothing about the proteins</td></tr><tr><td>Antibody needed</td><td>Yes, one for each protein</td><td>No</td></tr><tr><td>Proteins per experiment</td><td>One or a few</td><td>Often hundreds, including background</td></tr><tr><td>Main difficulty</td><td>Finding a good antibody</td><td>Separating specific proteins from general DNA-binding proteins</td></tr><tr><td>Typical use</td><td>Testing a candidate from a motif search</td><td>Discovering a new transcription factor</td></tr><tr><td>Next step</td><td>EMSA with pure protein; ChIP</td><td>Confirm candidates by Western blot</td></tr></table></div>
+  <div class="panel tw"><h2>The three main controls</h2><table><tr><th>Control</th><th>What it tells you</th></tr><tr><td>Input</td><td>The protein was present in the extract</td></tr><tr><td>Mutant / negative control DNA</td><td>Whether binding depends on the sequence of the site</td></tr><tr><td>Beads only</td><td>Which proteins stick to the beads, not to the DNA</td></tr></table><details style="margin-top:10px"><summary>Extra (optional)</summary><p style="margin-top:6px">Extra wild-type DNA without biotin can be added as a competitor. It takes the specific protein away from the beads. Mutant DNA without biotin does not.</p></details>
+  </div>
+  <div class="panel tw"><h2>How to read the result</h2><table><tr><th>What you see</th><th>What it means</th></tr><tr><td>The protein is in the wild-type DNA lane but not in the mutant / negative control lane</td><td>Sequence-specific binding</td></tr><tr><td>The protein is in both DNA lanes</td><td>It binds DNA in general, or the washing was too gentle. Check the beads-only lane too</td></tr><tr><td>The protein is in the beads-only lane</td><td>It sticks to the beads, not to the DNA</td></tr><tr><td>The protein is in the input but in no pull-down lane</td><td>It does not bind this DNA, or it was washed away</td></tr><tr><td>The protein is missing from the input too</td><td>It was not in the extract, so no conclusion can be drawn</td></tr><tr><td>Mass spectrometry: many more peptides with wild-type DNA than with mutant DNA</td><td>A candidate sequence-specific protein, or a partner held through one</td></tr><tr><td>Mass spectrometry: similar numbers with both baits</td><td>A general DNA-binding protein or background, such as PARP1, Ku70 or keratin</td></tr></table></div>
+  <div class="two">
+    <div class="panel"><h2>Applications</h2><ul><li>Finding unknown proteins that bind a promoter or enhancer, by mass spectrometry</li><li>Testing whether one suspected transcription factor binds a sequence, by Western blot</li><li>Comparing two versions of a DNA variant (SNP) linked to disease</li><li>The same idea with an RNA bait finds RNA-binding proteins</li></ul></div>
+    <div class="panel"><h2>Limitations</h2><ul><li>It is done <i>in vitro</i>: the DNA is not packed in chromatin</li><li>Abundant proteins that bind any DNA give a high background</li><li>A protein may be caught indirectly, through another protein on the DNA; neither Western blot nor mass spectrometry shows this</li><li>It does not show the exact site or how much of the DNA is bound</li></ul></div>
+  </div>
+  <div class="panel"><h2>Exam-style questions</h2><h3>Multiple choice</h3><div id="quiz"></div><p id="score" class="note" aria-live="polite">Choose an answer to begin.</p>
+  <h3 style="margin-top:20px">Written answers</h3><p style="margin-bottom:8px">Write your own answer first, then open the model answer.</p><details><summary>Why are biotin and streptavidin used in this assay?</summary><p>Their binding is among the strongest non-covalent interactions known (K<sub>d</sub> about 10⁻¹⁴–10⁻¹⁵ M). The DNA therefore stays on the beads during strong washing with salt and detergent. Biotin is small, so placing it at one end of the DNA does not disturb protein binding.</p></details><details><summary>List the controls needed and what each one shows.</summary><p>Beads without DNA show proteins that stick to the beads. The mutant / negative control DNA has a changed binding site. It tests sequence specificity, because it shows proteins that bind any DNA. The input lane shows that the protein was present in the extract. Extra DNA of the same sequence without biotin can also be added as a competitor, to confirm specificity.</p></details><details><summary>Compare DNA pull-down with ChIP.</summary><p>In a pull-down the bait is a known DNA sequence and the question is which proteins bind it, <i>in vitro</i>. In ChIP the bait is an antibody to a known protein and the question is which DNA sequences it occupies in the cell. The two approaches complement each other.</p></details><details><summary>Compare Western blotting and mass spectrometry for analysing a DNA pull-down.</summary><p>Western blotting tests whether a suspected protein binds the bait. It needs an antibody to that protein and is sensitive and simple. Mass spectrometry finds which proteins bind, without a prior guess. The captured proteins are digested with trypsin, the peptides are measured, and a database search names the proteins. It also detects many general DNA-binding proteins, so the wild-type bait must be compared with the mutant / negative control. Candidates are then confirmed by Western blot, EMSA or ChIP.</p></details><details><summary>A protein found by DNA pull-down and mass spectrometry does not bind the same DNA in EMSA when it is pure. Explain.</summary><p>The protein may not touch the DNA itself. It may be a partner, such as a co-activator, held through a transcription factor that binds the DNA. The pure protein then has nothing to hold it. Other reasons are that it needs a modification or a second subunit that is missing from the pure protein. Adding the transcription factor to the EMSA would test the first explanation.</p></details></div>
+</main>
+<footer>© 2026 Dr. Amrendra Mishra, GITAM University<br>Simplified teaching model. Results shown are typical examples, not measurements.</footer>
+<script>
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)').matches,PI=Math.PI;
+const cv=$('cv');let g=cv.getContext('2d'),T=0;
+const INK='#14213a',GREY='#64748b',BLUE='#2563eb',RED='#dc2626',GREEN='#15803d',PURP='#8b5cf6',PINK='#f472b6',SKY='#38bdf8',GOLD='#f59e0b';
+/* ---------- Drawing helpers (420 x 420 units) ---------- */
+const seg=(p,a,b)=>{const x=Math.min(1,Math.max(0,(p-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,wob=(i,a=3)=>still?0:a*Math.sin(T*1.4+i*2.1);
+const rnd=s=>{let a=s*7919+13;return()=>{a=(a*16807+11)%2147483647;return a/2147483647}};
+const fade=(al,f)=>{if(al<=0)return;g.save();g.globalAlpha*=al;f();g.restore()};
+const at=(x,y,r,f)=>{g.save();g.translate(x,y);g.rotate(r);f();g.restore()};
+function txt(s,x,y,o={}){fade(o.al??1,()=>{g.font=`${o.b?'700':'500'} ${o.z||14}px -apple-system,"Segoe UI",Roboto,sans-serif`;g.textAlign=o.c||'center';g.textBaseline='middle';const L=String(s).split('\n'),h=(o.z||14)*1.2;L.forEach((l,i)=>{const yy=y+(i-(L.length-1)/2)*h;if(!o.nohalo){g.strokeStyle=o.halo||'#fbfdff';g.lineWidth=4;g.lineJoin='round';g.strokeText(l,x,yy)}g.fillStyle=o.f||INK;g.fillText(l,x,yy)})})}
+function line(x1,y1,x2,y2,c=INK,w=2,d){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.setLineDash(d||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c=INK,w=2){line(x1,y1,x2,y2,c,w);const a=Math.atan2(y2-y1,x2-x1);g.fillStyle=c;g.beginPath();g.moveTo(x2+3*Math.cos(a),y2+3*Math.sin(a));g.lineTo(x2-8*Math.cos(a-.45),y2-8*Math.sin(a-.45));g.lineTo(x2-8*Math.cos(a+.45),y2-8*Math.sin(a+.45));g.fill()}
+function rr(x,y,w,h,r,f,s,lw=1.5){g.beginPath();g.roundRect(x,y,w,h,r);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function disc(x,y,r,f,s,lw=1.5){g.beginPath();g.arc(x,y,Math.max(0,r),0,7);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function helix(x0,x1,y,o={}){const a=o.a||8,w=o.w||38,c1=o.c1||BLUE,c2=o.c2||RED,k=2*PI/w,ph=o.ph||0;fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=6)line(x,y+a*Math.sin((x+ph)*k),x,y-a*Math.sin((x+ph)*k),'#94a3b8',1.3);for(const[c,s]of[[c1,1],[c2,-1]]){g.strokeStyle=c;g.lineWidth=o.lw||3;g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+s*a*Math.sin((x+ph)*k));g.stroke()}})}
+function duplex(x0,x1,y,o={}){fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=8)line(x,y,x,y+10,'#94a3b8',1.5);line(x0,y,x1,y,o.c1||BLUE,3.5);line(x0,y+10,x1,y+10,o.c2||BLUE,3.5)})}
+function wave(x0,x1,y,c,o={}){g.strokeStyle=c;g.lineWidth=o.lw||3;g.lineCap='round';g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+(o.a??4)*Math.sin((x-x0)/(o.w||9)));g.stroke()}
+const shade=(c,k)=>{const n=parseInt(c.slice(1),16);return'#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*k).toString(16).padStart(2,'0')).join('')};
+function blob(x,y,r,c,l,o={}){fade(o.al??1,()=>{const P=[[-.45,-.2,.62],[.4,-.3,.6],[.45,.28,.55],[-.35,.35,.58],[0,0,.75]];for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r+1.6,shade(c,.62));for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r,c);if(l)txt(l,x,y,{b:1,z:o.z||14,f:o.f||INK,nohalo:1})})}
+function ab(x,y,r=0,c='#16a34a',s=1){at(x,y,r,()=>{g.scale(s,s);const d=shade(c,.65);for(const q of[-1,1]){line(q*3,24,q*3,0,d,5);line(q*3,0,q*15,-17,d,5);line(q*10,2,q*20,-12,d,4);line(q*3,24,q*3,0,c,3);line(q*3,0,q*15,-17,c,3);line(q*10,2,q*20,-12,c,2)}})}
+function bead(x,y,r,l){const G=g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);G.addColorStop(0,'#f1f5f9');G.addColorStop(1,'#8391a5');disc(x,y,r,G,'#56657a');if(l)txt(l,x,y,{z:12,nohalo:1,b:1})}
+function star(x,y,r=8,c='#ea580c'){g.fillStyle=c;g.beginPath();for(let i=0;i<10;i++){const q=i%2?r*.45:r,a=i*PI/5-PI/2;g.lineTo(x+q*Math.cos(a),y+q*Math.sin(a))}g.fill()}
+function pac(x,y,r,c='#65a30d',dir=0){const m=still?.5:.25+.25*Math.abs(Math.sin(T*5));at(x,y,dir,()=>{g.fillStyle=c;g.strokeStyle=shade(c,.6);g.lineWidth=1.5;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,m,2*PI-m);g.closePath();g.fill();g.stroke()})}
+function gel(x,y,w,h,xs,o={}){const G=g.createLinearGradient(0,y,0,y+h);G.addColorStop(0,'#e3e6ea');G.addColorStop(1,'#eef0f3');g.fillStyle=G;g.fillRect(x,y,w,h);g.strokeStyle='#94a3b8';g.lineWidth=1.5;g.strokeRect(x,y,w,h);if(!o.nowell)for(const a of xs)rr(a-(o.lw||16),y+5,2*(o.lw||16),6,1,'#b6bfca')}
+function band(x,y,w,h,al=1){if(al<=.01)return;g.save();g.globalAlpha*=Math.min(1,al);g.shadowColor='#1b2230';g.shadowBlur=h;g.fillStyle='#1b2230';g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,h/2);g.fill();g.restore()}
+function smear(x,y0,y1,w,al,pk=.5){if(al<=0||y1<=y0)return;g.save();g.globalAlpha*=al;const G=g.createLinearGradient(0,y0,0,y1);G.addColorStop(0,'#1b223000');G.addColorStop(pk,'#1b2230');G.addColorStop(1,'#1b223000');g.fillStyle=G;g.fillRect(x-w/2,y0,w,y1-y0);g.restore()}
+function brack(x,y0,y1,c=INK){line(x,y0,x+7,y0,c);line(x+7,y0,x+7,y1,c);line(x,y1,x+7,y1,c)}
+/* Extra canvases for the "try it" tools */
+const views=[];
+function view(id,W,H,draw){const c=$(id);c.style.aspectRatio=W+'/'+H;const r=()=>{const w=c.clientWidth,k=Math.min(3,devicePixelRatio||1);if(!w)return;c.width=Math.round(w*k);c.height=Math.round(w*k*H/W);const old=g;g=c.getContext('2d');g.setTransform(c.width/W,0,0,c.width/W,0,0);draw();g=old};views.push(r);return r}
+addEventListener('resize',()=>views.forEach(f=>f()));
+const pressed=(box,b)=>[...box.children].forEach(x=>x.setAttribute('aria-pressed',x==b));
+
+/* ---------- This technique ---------- */
+const START='Attach the biotin',C={bait:'wt',wash:'mid',dn:'wb'};
+const BR=30,YB=[110,215,320];
+const bait=(y,x1=350)=>{helix(108,x1,y,{a:7,w:36,c1:C.bait=='mut'?'#64748b':BLUE,c2:C.bait=='mut'?'#94a3b8':RED});if(C.bait=='wt')rr(218,y-14,58,28,6,null,'#6d28d9',1.8);if(C.bait=='mut')txt('×',247,y-1,{b:1,z:26,f:'#b91c1c'});rr(94,y-6,14,12,3,GOLD,'#92400e')};
+const beadY=y=>bead(66,y,BR);
+const tf=C=>C.bait=='wt'?1:0;
+const sig=(b=C.bait,w=C.wash)=>({t:b=='wt'?{low:1,mid:.95,high:.12}[w]:b=='mut'?{low:.3,mid:.04,high:0}[w]:0,n:b=='none'?{low:.25,mid:.02,high:0}[w]:{low:.85,mid:.12,high:.02}[w]});
+const GP=[[165,-20],[320,18],[190,20]];
+const caught=(y,i,a,w)=>{if(C.bait=='wt'&&!(w&&C.wash=='high'&&i>0))blob(247,mix(y-60,y-1,a),19,PURP,'TF',{al:a,z:12});if(C.bait=='mut'&&i==1){const out=w&&C.wash!='low'?w:0;blob(247+out*70,mix(y-60,y-1,a)+out*45,19,PURP,'TF',{al:a*(1-out),z:12})}if(C.bait=='none'&&i!=1){const out=w&&C.wash!='low'?w:0;blob(100+out*70,y+12+out*40,11,'#b8b2aa','',{al:a*(1-out)})}if(C.bait!='none')GP.forEach(([x,d],j)=>{const keep=C.wash=='low'||(C.wash=='mid'&&i==1&&j==0),out=w&&!keep?w:0;blob(x+out*60,y+d*.7+out*50,11,'#b8b2aa','',{al:a*(1-out)})})};
+/* Example peptide counts for each bait and wash: TF, its partner, PARP1, Ku70, keratin */
+const PN=[['TF',PURP],['Partner of TF','#f9a8d4'],['PARP1','#cbd5e1'],['Ku70','#cbd5e1'],['Keratin','#cbd5e1']],
+PC={wt:{low:[36,18,48,40,15],mid:[34,14,21,16,12],high:[4,0,4,3,11]},mut:{low:[9,3,46,41,14],mid:[1,0,20,17,12],high:[0,0,4,3,10]},none:{low:[0,0,4,3,16],mid:[0,0,1,0,12],high:[0,0,0,0,11]}};
+const yours=()=>({wt:'Wild-type DNA',mut:'Mutant / negative control',none:'Beads only'}[C.bait]);
+function western(p){const X=[128,205,282,359],r=seg(p,.1,.6),Y=sig(),M=sig('mut'),B=sig('none');['Input','Beads\nonly','Mutant /\nnegative\ncontrol','Yours:\n'+{wt:'Wild-type\nDNA',mut:'Mutant /\nneg. control',none:'Beads\nonly'}[C.bait]].forEach((t,i)=>txt(t,X[i],70,{z:12.5,b:i==3}));[[135,'Blot:\nTF',[.35,B.t,M.t,Y.t]],[205,'Blot:\nPARP1',[.7,B.n*.4,M.n,Y.n]]].forEach(([y,n,v])=>{rr(94,y-22,299,44,3,'#edeff2','#94a3b8');X.forEach((x,i)=>band(x,y,44,9,v[i]*r));txt(n,50,y,{z:13,b:1})});txt('PARP1 binds any DNA, so it is a check for background',215,250,{z:12.5,f:GREY});
+ txt(C.bait=='wt'?{low:'TF is caught, but background is high',mid:'TF binds the wild-type site only',high:'Almost all the TF was washed away'}[C.wash]:C.bait=='mut'?(C.wash=='low'?'Weak TF band: the wash was too gentle':'No clear TF band, as expected'):'The beads alone do not catch the TF',210,315,{b:1,z:16,al:seg(p,.65,.9)});txt('All lanes were washed in the same way',210,385,{z:12.5,f:GREY})}
+function massspec(p){txt(p<.28?'1. Trypsin cuts the proteins into peptides':p<.56?'2. The instrument measures each peptide':'3. A database search names the proteins',210,30,{b:1,z:15});
+ const Y=PC[C.bait][C.wash],M=PC.mut[C.wash];
+ if(p<.28){const a=seg(p,.06,.2),L=PN.filter((_,i)=>Y[i]>0);L.forEach(([n,c],i)=>{const x=210+(i-(L.length-1)/2)*76;blob(x,130,23,'#cbd5e1','?',{al:1-a});for(let k=0;k<7;k++)fade(a,()=>line(x-26+(k%3)*22,mix(130,185+Math.floor(k/3)*28,a),x-12+(k%3)*22,mix(130,190+Math.floor(k/3)*28,a),'#64748b',5))});txt('The proteins are still unknown at this stage',210,320,{z:13,f:GREY});return}
+ if(p<.56){const a=seg(p,.28,.45),r=rnd(9);line(60,310,380,310,INK,2);line(60,310,60,90,INK,2);for(let i=0;i<34;i++){const x=72+i*9,h=(r()**2.5)*190+6;line(x,310,x,310-h*a,'#7c3aed',2.5)}txt('Mass ÷ charge (m/z)',220,335,{z:13,f:GREY});at(38,200,-PI/2,()=>txt('Signal',0,0,{z:13,f:GREY}));txt('The pattern of peptide masses\nand their fragments identifies each protein',220,375,{z:13});return}
+ const a=seg(p,.58,.85),X0=128;PN.forEach(([n,c],i)=>{const y=110+i*46;disc(16,y,6,c,shade(c,.6),1);txt(n,27,y,{c:'left',z:12.5,b:i<2});for(const[q,dy,col]of[[Y[i],-7,BLUE],[M[i],7,'#94a3b8']]){const w=q*5*a;if(w>0){g.fillStyle=col;g.beginPath();g.roundRect(X0,y+dy-5,w,10,[0,3,3,0]);g.fill()}txt(q,X0+w+13,y+dy,{z:11})}});line(X0,86,X0,318,'#94a3b8',1);rr(40,57,10,10,2,BLUE);txt('Yours: '+yours(),55,62,{c:'left',z:12});rr(255,57,10,10,2,'#94a3b8');txt('Mutant / neg. control',270,62,{c:'left',z:12});txt('Number of peptides found (example values)',225,340,{z:12,f:GREY});
+ txt(C.bait=='wt'?{low:'TF is enriched, but background is high',mid:'TF and its partner are enriched',high:'Little is left after this wash'}[C.wash]:C.bait=='mut'?'Same bait as the control: no difference':'No TF: only background is found',210,380,{b:1,z:16,al:seg(p,.85,.97)})}
+const STEPS=[
+{nav:'Bait',title:'Make the biotin-labelled DNA bait',act:['Make the DNA sequence of interest with <b>biotin at one end</b>.','Prepare control baits at the same time.'],why:'Biotin works as a handle. It is small and sits at the end, so it does not block the binding site.',
+ch:[['bait','Which bait do you use?',{wt:'Wild-type DNA',mut:'Mutant / negative control',none:'No DNA (beads only)'},{wt:'Contains the binding site for the transcription factor (TF).',mut:'<b>Negative control.</b> Same length, but the binding site is changed. A protein that still binds is not recognising the site.',none:'Also a negative control: it shows what sticks to the beads themselves.'}]],
+draw(p){if(C.bait=='none'){txt('No DNA in this control',210,210,{b:1});return}const m=C.bait=='mut',a=seg(p,.1,.6);helix(110,370,210,{a:13,w:62,c1:m?'#64748b':BLUE,c2:m?'#94a3b8':RED});rr(mix(40,84,a),mix(80,200,a),24,20,4,GOLD,'#92400e');txt('biotin',mix(52,72,a),mix(62,178,a),{b:1});fade(seg(p,.6,.85),()=>{rr(205,186,84,48,8,null,m?'#b91c1c':'#6d28d9',2);txt(m?'mutated site':'TF binding site',247,260,{b:1,f:m?'#b91c1c':'#6d28d9'});if(m)txt('Mutant / negative control',210,330,{b:1,z:18,f:'#b91c1c'})})}},
+{nav:'Beads',title:'Fix the bait to streptavidin beads',act:['Mix the bait with magnetic beads coated with streptavidin.','Wash away the DNA that did not bind.'],why:'Streptavidin holds biotin with one of the <b>strongest non-covalent interactions</b> known. The bait will stay on the bead through every later wash.',
+draw(p){const a=seg(p,.1,.7);YB.forEach((y,i)=>{beadY(y);if(C.bait!='none')at(mix(110,0,a),wob(i,2)*(1-a),0,()=>bait(y))});txt('streptavidin bead',95,62,{b:1});txt(C.bait=='none'?'Beads with no bait':'Biotin holds the DNA on the bead',210,392,{al:seg(p,.6,.85)})}},
+{nav:'Extract',title:'Prepare the nuclear extract',act:['Break the cell membrane gently and collect the <b>nuclei</b>.','Release the nuclear proteins with a buffer of about 0.4 M salt, then spin down the chromatin and lower the salt again.','Mix with plain beads to remove sticky proteins (<b>pre-clearing</b>).'],
+why:'Transcription factors work in the nucleus, so a nuclear extract contains more of them than whole cells. Salt loosens them from chromatin. The salt must then be lowered, or they could not bind the bait.</p><p style="margin-top:8px">Work in the cold with <b>protease inhibitors</b>, so that the proteins are not digested. Keep a small part as the <b>input</b>.',dur:7,
+draw(p){const a=seg(p,.08,.3),b=seg(p,.4,.65),r=rnd(3);fade(1-a,()=>{disc(210,200,140,'#fdf1e2','#d18b4a',4);for(let i=0;i<14;i++){const q=i*.9,R=95+r()*25;disc(210+R*Math.cos(q),200+R*Math.sin(q),6,'#e7c9a0','#b98a4a',1)}});fade(1-b,()=>disc(210,200,72,'#e0e7ff','#6366f1',4));for(let i=0;i<13;i++){const q=i*2.4,R=(14+i*4)*(1+b*1.35),x=210+R*Math.cos(q)+wob(i),y=200+R*Math.sin(q)+wob(i+3);i==5?blob(x,y,13,PURP,'TF',{z:10}):blob(x,y,8,['#86c5a5','#e7b98c','#b8b2aa','#9fb8dd'][i%4],'')}txt(p<.32?'1. Break the cell membrane':p<.62?'2. Salt releases the nuclear proteins':'3. Nuclear extract, with a little TF among many proteins',210,392,{b:1,z:13.5});txt('nucleus',210,p<.4?108:-20,{z:13,f:'#4338ca'})}},
+{nav:'Bind',title:'Mix the extract with the bait',act:['First mix the extract with non-specific DNA, such as <b>poly(dI–dC)</b>. The extract contains thousands of different proteins.','Then add it to the beads and incubate in the cold.'],why:'Poly(dI–dC) is not biotinylated. General DNA-binding proteins bind to it and are washed away with it.</p><p style="margin-top:8px">The transcription factor recognises its sequence and binds tightly. Other proteins are drawn weakly to the <b>negative backbone</b> of any DNA.',
+draw(p){const a=seg(p,.15,.75);YB.forEach((y,i)=>{beadY(y);if(C.bait!='none')bait(y);caught(y,i,a,0)});const r=rnd(9);for(let i=0;i<16;i++)blob(40+r()*350+wob(i),(i%2?162:268)+r()*18-9+wob(i+3),7,['#86c5a5','#e7b98c','#b8b2aa','#9fb8dd'][i%4],'',{al:.75});txt('Purple: transcription factor   Small: other proteins',210,392,{z:13})}},
+{nav:'Wash',title:'Wash the beads',act:['Hold the beads with a magnet and remove the liquid.','Wash several times with a buffer that contains salt and a mild detergent.'],why:'Weak, non-specific contacts depend mostly on charge, so <b>salt breaks them first</b>. Specific binding also uses close contacts with the bases, so it survives more salt.',
+ch:[['wash','How strong is the wash?',{low:'Very gentle',mid:'Moderate salt',high:'Very high salt'},{low:'Most weakly bound proteins stay.',mid:'Weakly bound proteins leave and the TF stays.',high:'Even the specific protein is removed.'}]],
+draw(p){rr(18,60,14,310,4,'#ef4444','#7f1d1d');rr(18,215,14,155,4,'#cbd5e1','#64748b');const a=seg(p,.15,.8);YB.forEach((y,i)=>{beadY(y);if(C.bait!='none')bait(y);caught(y,i,1,a);if(C.bait=='wt'&&C.wash=='high'&&i>0&&a<1)blob(247+a*70,y-1+a*45,19,PURP,'TF',{al:1-a,z:12})});for(let i=0;i<9;i++)fade((1-Math.abs(p*2-1))*.7,()=>disc(130+((i*53+p*240)%260),75+(i*37)%290,3,SKY));txt('magnet',38,42,{z:13})}},
+{nav:'Gel',title:'Release and separate the proteins',act:['Release the proteins by heating the beads in SDS buffer.','Run SDS–PAGE and stain the gel, for example with silver.','Run the input and the controls on the same gel.'],why:'A stained gel shows <b>how many</b> proteins were caught and their approximate size. It does <b>not</b> tell you what they are. A band that appears only with wild-type DNA is a good candidate, and the next step gives it a name.</p><p style="margin-top:8px">The TF is rare, so it is hardly visible in the input lane. The pull-down has <b>concentrated</b> it. Heating also releases some <b>streptavidin</b> from the beads. It gives a small band (about 13–17 kDa) in every bead lane, and it is not a captured protein.',
+draw(p){const X=[80,150,220,290],r=seg(p,.05,.6),s=sig(),y=v=>95+(v-95)*r;gel(48,75,274,300,X,{lw:20});const nm={wt:'Wild-type\nDNA',mut:'Mutant /\nnegative\ncontrol',none:'Beads\nonly'}[C.bait];['Input','Beads\nonly','Mutant /\nnegative\ncontrol','Yours:\n'+nm].forEach((t,i)=>txt(t,X[i],40,{z:12,b:i==3}));const B=[130,155,190,255,285,320,345];B.forEach((b,i)=>band(X[0],y(b),36,4,.35+.1*(i%3)));band(X[0],y(220),36,4,.07);const cm=sig('mut'),cb=sig('none');band(X[2],y(220),36,8,cm.t);[130,155,255,285,320].forEach((b,i)=>{band(X[2],y(b),36,4,cm.n*(.5+.15*(i%3)));band(X[1],y(b),36,4,cb.n*(.5+.15*(i%3)))});band(X[3],y(220),38,9,s.t);for(let i=1;i<4;i++)band(X[i],y(358),36,6,.55);[130,155,255,285,320].forEach((b,i)=>band(X[3],y(b),36,4,s.n*(.5+.15*(i%3))));fade(seg(p,.65,.9),()=>{arrow(348,220,328,220);txt('TF',372,220,{b:1});arrow(348,358,328,358);txt('streptavidin\n(from beads)',381,340,{z:11});txt('All lanes were washed in the same way',185,395,{z:12.5})})}},
+{nav:'Identify',title:'Identify the proteins',act:()=>C.dn=='wb'?['Transfer the proteins from a gel to a membrane.','Probe with an antibody to the protein you <b>suspect</b>.','Compare the wild-type bait with the mutant / negative control.']:['Digest the captured proteins with trypsin, either on the beads or in a gel band.','Measure the peptides by liquid chromatography and mass spectrometry (LC-MS/MS).','Search a protein database, and compare the two baits.'],
+why:()=>C.dn=='wb'?'A Western blot answers: <b>“Does this protein bind my DNA?”</b> It is sensitive and simple, but you need a candidate and a good antibody to it. Proteins you did not think of are missed.':'Mass spectrometry answers: <b>“Which proteins bind my DNA?”</b> No guess and no antibody are needed, so it can find <b>new</b> transcription factors.</p><p style="margin-top:8px">It also detects proteins that bind any DNA. For example, <b>Ku70 and PARP1</b> bind the free ends of the bait. What matters is not the number alone but the <b>difference between wild-type and mutant DNA</b>.',
+ch:[['dn','How do you identify the proteins?',{wb:'Western blot',ms:'Mass spectrometry'},{wb:'For a protein you already suspect.',ms:'For finding all the proteins, including unknown ones.'}]],dur:9,
+draw(p){C.dn=='wb'?western(p):massspec(p)}}];
+function result(){const ms=C.dn=='ms',w=C.wash;if(C.bait=='none')return[(w=='low'?'<b>A little background</b> sticks to the beads themselves.':'<b>Almost nothing is caught.</b>')+''+(w=='low'?' These proteins must be ignored when they appear with the DNA baits.':' Proteins seen only with the DNA baits are held by the DNA, not by the beads.'),ms?'Keratin is still found. It comes from skin and dust.':'This lane is a negative control for the beads.'];
+ if(C.bait=='mut')return[w=='low'?'<b>Some TF is still found.</b> With gentle washing, proteins stay on any DNA. The mutant / negative control warns you about this.':'<b>Almost no TF, as expected for the mutant / negative control.</b> Without its site the TF does not stay. If it does stay on wild-type DNA, its binding is sequence-specific.','General DNA-binding proteins such as PARP1 do not need the site, so they can still bind.'];
+ const o=[{low:'<b>The TF is caught, but so are many other proteins.</b> Use a stronger wash to lower the background.',mid:ms?'<b>The TF and its partner are enriched</b> with wild-type DNA. PARP1, Ku70 and keratin are about equal in both, so they are background.':'<b>A strong TF band with wild-type DNA and almost none with mutant DNA:</b> the TF binds this sequence.',high:'<b>The TF is nearly lost.</b> The salt also broke the specific binding: a false negative.'}[w]];
+ if(w!='high')o.push(ms?'<b>Direct or indirect?</b> The partner may not touch the DNA. It may be held through the TF. The peptide numbers cannot show this.':'The Western blot tested only the TF and PARP1. To find other proteins on this DNA, choose mass spectrometry.');
+ if(ms&&w!='high')o.push('Compare each protein <b>between the two baits</b>, not with other proteins: a large protein gives more peptides than a small one. Real studies repeat the experiment, usually three times.');
+ o.push(ms?'Confirm the candidates by Western blot, then test direct binding by EMSA and binding in cells by ChIP.':'Test direct binding with pure protein by EMSA, and binding in cells by ChIP.');return o}
+const QZ=[["In a DNA pull-down, the bait is…",["an antibody","a biotin-labelled DNA sequence","a tagged protein"],1,"The DNA is known. The proteins that bind it are the unknown."],
+["A protein appears with wild-type DNA, mutant DNA and beads only. It…",["is a specific transcription factor","was absent from the extract","sticks to the beads"],2,"The DNA is not needed to catch it."],
+["You want to identify unknown proteins on the bait. Which method do you use?",["Mass spectrometry","Western blot","Southern blot"],0,"A Western blot needs an antibody, so you must already suspect a protein."],
+["Ku70 has 17 peptides with mutant DNA and 16 with wild-type DNA. Ku70 is…",["the main transcription factor","a general DNA-binding protein","absent from the extract"],1,"It binds DNA ends, which both baits have. There is no preference for the wild-type site."],
+["You already suspect one protein and have an antibody to it. The simplest test is…",["Western blot","mass spectrometry","DNA sequencing"],0,"Mass spectrometry is more useful when you do not know what to look for."],
+["Raising the salt in the wash mainly removes…",["biotin from streptavidin","DNA from the beads","weak, charge-based binding"],2,"Salt ions shield the negative charges of the DNA."]];
+const v1=view('v1',420,300,()=>{const s=+$('t1').value,a=1/(1+(s/650)**5),b=1/(1+(s/170)**3),Y=v=>235-v*180;for(const v of[0,.5,1]){line(70,Y(v),390,Y(v),v?'#dbe3ec':'#94a3b8',1);txt(v*100+'%',62,Y(v),{c:'right',z:12,f:GREY})}txt('Protein left on the beads',70,28,{c:'left',z:13,f:GREY});[[160,a,PURP,'TF\n(specific)'],[300,b,'#8a8178','Other proteins\n(background)']].forEach(([x,v,c,t])=>{const h=Math.max(1,v*180);g.fillStyle=c;g.beginPath();g.roundRect(x-26,235-h,52,h,[Math.min(4,h),Math.min(4,h),0,0]);g.fill();txt(Math.round(v*100)+'%',x,225-h,{b:1});txt(t,x,262,{z:13})})});
+function rd(){const s=+$('t1').value;$('kv').textContent=s+' mM';$('msg').innerHTML=s<225?'<b>Too gentle:</b> much of the background is still there.':s<=450?'<b>Good range:</b> the background is low and most of the TF stays.':s<=600?'<b>Clean, but losing TF.</b> A slightly lower salt would give a stronger signal.':'<b>Too strong:</b> the TF is being washed away. This could give a false negative.';v1()}$('t1').oninput=rd;rd();
+const PM=[['Protein K',31,1],['PARP1',22,20],['Protein L',12,0],['Keratin',13,15],['Ku70',16,17],['Histone H1',9,8],['Protein M',10,1]],pick=new Set();
+$('mt').innerHTML='<tr><th>Protein</th><th>Wild-type DNA</th><th>Mutant / negative control</th><th>Candidate?</th></tr>'+PM.map(([n,a,b],i)=>`<tr><td>${n}</td><td>${a}</td><td>${b}</td><td><button data-i="${i}" aria-pressed="false" aria-label="${n} is a candidate" style="padding:3px 12px">Yes</button></td></tr>`).join('');
+$('mt').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;pick.has(i)?pick.delete(i):pick.add(i);b.setAttribute('aria-pressed',pick.has(i))};
+$('mc').onclick=()=>{const R=[0,2,6],miss=R.filter(i=>!pick.has(i)),bad=[...pick].filter(i=>!R.includes(i));$('mm').innerHTML=!pick.size?'Choose at least one protein first.':!miss.length&&!bad.length?'<b>Correct.</b> K, L and M prefer the wild-type site. They may bind the DNA directly, or one may be held through another. EMSA with each pure protein would show which.':(bad.length?'<b>'+bad.map(i=>PM[i][0]).join(' and ')+'</b>: the numbers are similar with both baits, so there is no preference for the site. ':'')+(miss.length?'You have missed '+(miss.length==1?'one candidate':miss.length+' candidates')+'. Compare the two columns for each protein.':'')};
+/* ---------- Controls ---------- */
+const LAST=STEPS.length-1,C0={...C};let cur=0,p=0,auto=false,hold=0,held=false;
+const val=v=>typeof v=='function'?v():v,dur=()=>STEPS[cur].dur||6;
+function info(){const s=STEPS[cur];let h=`<h2>${cur+1}. ${s.title}</h2><h3>What happens</h3><ul>${val(s.act).map(x=>`<li>${x}</li>`).join('')}</ul><h3>The principle</h3><p>${val(s.why)}</p>`;
+ for(const[k,q,o,m]of s.ch||[])h+=`<div class="choice"><b>${q}</b><div class="row">${Object.entries(o).map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${C[k]==v}">${t}</button>`).join('')}</div><p style="margin-top:8px">${m[C[k]]}</p></div>`;
+ if(cur==LAST){h+=`<h3>What your result means</h3><ul>${result().map(x=>`<li>${x}</li>`).join('')}</ul>`;if(Object.keys(C).some(k=>C[k]!=C0[k]))h+='<div class="row"><button id="reset" class="go">Reset the experiment</button></div>'}
+ $('info').innerHTML=h;cv.setAttribute('aria-label','Animation: '+s.title);
+ [...$('nav').children].forEach((b,i)=>i==cur?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ $('back').disabled=cur==0;$('next').disabled=cur==LAST}
+// The first step waits for a click before anything moves
+function setHeld(v){held=v;$('next').textContent=v?START:'Next step';$('replay').disabled=v}
+function go(i,run=auto){cur=i;setHeld(i==0&&!run);p=still&&!held?1:0;hold=0;info();if(still)frame()}
+function setAuto(v){auto=v;$('auto').setAttribute('aria-pressed',v);$('auto').textContent=v?'Pause':'Play all'}
+$('nav').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}">${i+1}. ${s.nav}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){setAuto(false);go(+b.dataset.i)}};
+$('back').onclick=()=>{setAuto(false);go(cur-1)};$('next').onclick=()=>{if(held){go(0,true);return}setAuto(false);go(cur+1)};$('replay').onclick=()=>go(cur,true);if(still)$('auto').hidden=true;
+$('auto').onclick=()=>{setAuto(!auto);if(auto&&(held||cur==LAST&&p>=1))go(0)};
+$('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='reset'){Object.assign(C,C0);go(0);return}
+ C[b.dataset.k]=b.dataset.v;go(cur,true);$('info').querySelector(`[data-k=${b.dataset.k}][data-v=${b.dataset.v}]`).focus()};
+function frame(){const w=cv.clientWidth,r=Math.min(3,devicePixelRatio||1),W=Math.round(w*r);if(!W)return;if(cv.width!=W||cv.height!=W){cv.width=W;cv.height=W}
+ g.setTransform(W/420,0,0,W/420,0,0);g.clearRect(0,0,420,420);STEPS[cur].draw(p);$('bar').style.width=p*100+'%'}
+let last=0;
+function loop(t){const dt=Math.min(.1,(t-last)/1000);last=t;T+=dt;if(!held)p=Math.min(1,p+dt/dur());
+ if(auto&&p>=1){hold+=dt;if(hold>5){if(cur<LAST)go(cur+1);else setAuto(false)}}frame();requestAnimationFrame(loop)}
+/* ---------- Questions ---------- */
+const ans=[];
+$('quiz').innerHTML=QZ.map((q,i)=>`<div class="q"><p>${i+1}. ${q[0]}</p><div class="row">${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join('')}</div><p id="fb${i}" aria-live="polite"></p></div>`).join('');
+$('quiz').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.q,ok=+b.dataset.o==QZ[i][2];if(ans[i]===undefined)ans[i]=ok;
+ for(const x of b.parentNode.children)x.className='';b.className=ok?'right':'wrong';$('fb'+i).textContent=ok?'Correct. '+QZ[i][3]:'Not quite; try again.';
+ const n=ans.filter(x=>x!==undefined).length;$('score').textContent=n<QZ.length?`${n} of ${QZ.length} answered.`:`First-try score: ${ans.filter(Boolean).length} of ${QZ.length}.`};
+go(0);views.forEach(f=>f());
+if(still)addEventListener('resize',frame);else requestAnimationFrame(t=>{last=t;loop(t)});
+</script>
+</body>
+</html>

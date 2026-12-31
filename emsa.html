@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMSA (Electrophoretic Mobility Shift Assay): Interactive Theory</title>
+<style>
+:root{--bg:#f3f6fa;--panel:#fff;--elev:#e9eff6;--line:#c2cddb;--text:#14213a;--muted:#46556b;--teal:#0f766e}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:16px/1.5 -apple-system,"Segoe UI",Roboto,sans-serif;padding:20px}
+main,header,footer{max-width:1120px;margin:0 auto}
+header a{color:var(--teal);font-size:.92rem}
+h1{font-size:1.5rem}h2{font-size:1.2rem;margin-bottom:8px}h3{font-size:.95rem;margin:14px 0 4px;color:var(--teal)}
+p,li{color:var(--muted)}ul{padding-left:20px}li{margin:3px 0}b{color:var(--text)}
+button,select{font:inherit;color:var(--text);background:var(--elev);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--teal)}button:disabled{opacity:.4;cursor:default}
+button[aria-pressed=true],button[aria-current=step],.go{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}
+:focus-visible{outline:2px solid #1d4ed8;outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+#nav button{padding:6px 11px;font-size:.88rem}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:16px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+canvas{display:block;width:100%;margin:0 auto;background:#fbfdff;border:1px solid var(--line);border-radius:10px}
+#cv{max-width:500px;aspect-ratio:1}
+.bar{height:4px;background:var(--elev);border-radius:2px;margin-top:8px}.bar i{display:block;height:100%;width:0;background:var(--teal);border-radius:2px}
+.note{border-left:3px solid var(--teal);padding-left:12px;margin-top:12px;color:var(--text)}
+.choice{background:var(--elev);border-radius:8px;padding:12px;margin-top:14px}.choice .row{margin:8px 0 0}.choice button{background:var(--panel);text-align:left}
+.choice button[aria-pressed=true]{background:var(--teal)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.92rem}
+th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line);vertical-align:top}td{color:var(--muted)}td:first-child{color:var(--text)}
+.q{border-top:1px solid var(--line);padding:12px 0}.q p:first-child{color:var(--text)}
+.q .right{background:#dcfce7;border-color:#16a34a}.q .wrong{background:#ffe4e6;border-color:#e11d48}
+details{border-top:1px solid var(--line);padding:10px 0}summary{cursor:pointer}details p{margin-top:8px}
+footer{padding-top:12px;border-top:1px solid var(--line);text-align:center;font-size:.9rem;color:var(--muted)}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:16px}.two .panel{margin-bottom:0}.two{margin-bottom:16px}
+.tool{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px;align-items:start}
+label{display:block;color:var(--text);font-size:.95rem;margin:8px 0}input[type=range]{width:100%;accent-color:var(--teal);display:block;margin-top:4px}
+input[type=number]{font:inherit;width:100%;padding:7px 10px;border:1px solid #7a8aa0;border-radius:8px;background:#fff;color:var(--text)}
+.seq{font:600 .95rem/1.6 ui-monospace,Menlo,monospace;overflow-wrap:anywhere;color:var(--text)}
+@media(max-width:820px){.grid,.tool{grid-template-columns:minmax(0,1fr)}body{padding:12px}}
+</style>
+</head>
+<body>
+<header>
+  <a href="index.html">← All methods</a>
+  <h1>EMSA (Electrophoretic Mobility Shift Assay)</h1>
+  <p>Shows whether a protein binds a DNA (or RNA) fragment. A DNA–protein complex moves more slowly through a native gel than free DNA, so its band is shifted. It is also called a gel shift or gel retardation assay.</p>
+  <nav class="row" id="nav" aria-label="Steps"></nav>
+</header>
+<main>
+  <div class="grid">
+    <div class="panel">
+      <canvas id="cv" role="img" aria-label="Animation of this step"></canvas>
+      <div class="bar"><i id="bar"></i></div>
+      <div class="row"><button id="back">Back</button><button id="replay">Replay</button><button id="next" class="go">Next step</button><button id="auto" aria-pressed="false">Play all</button></div>
+    </div>
+    <div class="panel" id="info" aria-live="polite"></div>
+  </div>
+  <div class="panel">
+<h2>Try it: measure binding strength</h2>
+<div class="tool"><canvas id="v1" role="img" aria-label="Titration gel and binding curve"></canvas>
+<div><p>Each lane has the same small amount of probe and more protein than the lane before. Change the K<sub>d</sub> and watch the gel and the curve.</p><label>K<sub>d</sub>: <b id="kv"></b><input type="range" id="t1" min="0" max="3" step="0.1" value="1"></label><p id="msg" class="note" aria-live="polite"></p><p style="margin-top:10px"><b>Fraction bound = [P] ÷ ([P] + K<sub>d</sub>)</b></p><p style="font-size:.88rem">This holds when the probe concentration is far below the K<sub>d</sub>, so that the free protein is nearly equal to the total protein.</p></div></div>
+  </div>
+  <div class="panel tw"><h2>Try it: read an unknown gel</h2><div class="tool"><canvas id="v3" role="img" aria-label="Gel with seven lanes and three shifted complexes. Complex 1 is lost with wild-type competitor, stays with mutant competitor and moves higher with anti-X. Complex 2 is lost with wild-type competitor only. Complex 3 weakens slightly and equally with both competitors."></canvas><div><p>A nuclear extract gives three shifted bands. Use the competitor and antibody lanes to decide what each one is.</p><div id="ug"></div><div class="row"><button id="uc" class="go">Check my answer</button></div><p id="um" class="note" aria-live="polite">Look at the competitor lanes first, then at the antibody lanes.</p></div></div></div>
+  <div class="panel tw"><h2>Try it: compare two competitors</h2><div class="tool"><canvas id="v2" role="img" aria-label="Competition gels with wild-type and mutant competitor"></canvas><div><p>More unlabelled competitor is added in each lane. Change how much weaker the protein binds the mutant DNA.</p><label>The mutant binds: <b id="k2"></b><input type="range" id="t2" min="0" max="3" step="0.1" value="2"></label><p id="m2" class="note" aria-live="polite"></p><p style="font-size:.88rem;margin-top:8px">In each gel, the upper band is the complex and the lower band is free probe. The gels are calculated for a simple example.</p></div></div></div>
+  <div class="panel tw"><h2>The main lanes of an EMSA</h2><table><tr><th>Lane</th><th>Expected result</th><th>What it tells you</th></tr><tr><td>1. Probe only</td><td>Free band only</td><td>Where free DNA runs</td></tr><tr><td>2. Probe + extract</td><td>Shift</td><td>A protein binds the probe</td></tr><tr><td>3. + unlabelled wild-type probe</td><td>Shift is lost</td><td>The binding can be competed</td></tr><tr><td>4. + unlabelled mutant probe</td><td>Shift stays</td><td>Binding depends on the sequence</td></tr><tr><td>5. + antibody to protein X</td><td>Supershift, or shift is lost</td><td>X is in the complex</td></tr></table><details style="margin-top:10px"><summary>Extra (optional)</summary><p style="margin-top:6px">Normal IgG should not change the shift. It shows that the effect of the specific antibody is real.</p></details></div>
+  <div class="panel tw"><h2>Extra reading (optional)</h2><details style="margin-top:10px"><summary><b>Why might a supershift not appear?</b></summary><div style="margin-top:6px"><ul><li>The antibody cannot reach its target in the complex.</li><li>The antibody blocks DNA binding, so the band disappears instead.</li><li>The protein is not in the complex.</li></ul></div></details><details style="margin-top:10px"><summary><b>Ways to label the probe</b></summary><div style="margin-top:6px"><table><tr><th>Label</th><th>How it is seen</th><th>Main point</th></tr><tr><td>³²P</td><td>X-ray film or phosphor screen</td><td>Very sensitive, but radioactive</td></tr><tr><td>Biotin</td><td>Streptavidin linked to an enzyme, after blotting</td><td>Safe, with an extra step</td></tr><tr><td>Fluorescent dye</td><td>The gel is scanned</td><td>Safe and fast</td></tr></table></div></details>
+  </div>
+  <div class="panel tw"><h2>How to read the result</h2><table><tr><th>What you see</th><th>What it means</th></tr><tr><td>One band near the bottom</td><td>Free probe: no protein bound</td></tr><tr><td>A second, higher band</td><td>A DNA–protein complex: the shift</td></tr><tr><td>The shift disappears with unlabelled wild-type competitor</td><td>The binding can be competed away. It is sequence-specific if the mutant competitor does not do the same</td></tr><tr><td>The shift stays with unlabelled mutant competitor</td><td>The mutated bases are needed for binding</td></tr><tr><td>A smear between the two bands</td><td>Complexes fell apart during the run</td></tr><tr><td>The band moves even higher with a specific antibody</td><td><b>Supershift:</b> the antibody is part of the complex, so the complex contains its target protein</td></tr><tr><td>The band disappears with a specific antibody</td><td>The antibody probably blocked DNA binding. This also points to its target protein, if normal IgG has no effect</td></tr><tr><td>The antibody changes nothing</td><td>The protein may be absent, <b>or</b> the antibody cannot reach it in the complex. This does not prove absence</td></tr><tr><td>Two or more shifted bands</td><td>Different proteins, or one and then two copies of a protein on the same DNA</td></tr><tr><td>A faint band just below the free probe</td><td>Often single-stranded probe that did not pair</td></tr></table></div>
+  <div class="two">
+    <div class="panel"><h2>Applications</h2><ul><li>Testing whether a transcription factor binds a promoter or enhancer sequence</li><li>Finding the bases needed for binding, using mutated probes</li><li>Measuring binding strength (K<sub>d</sub>) by titrating the protein</li><li>Studying RNA-binding proteins with an RNA probe</li></ul></div>
+    <div class="panel"><h2>Limitations</h2><ul><li>It is done <i>in vitro</i>, so it does not prove that the protein binds that site in the cell (ChIP does)</li><li>It does not show the exact bases covered (footprinting does)</li><li>Weak complexes may fall apart during the run</li><li>The size of the protein cannot be read from the shift, because charge and shape also affect movement</li><li>Supershift needs an antibody that recognises the folded protein; many antibodies that work in a Western blot do not</li></ul></div>
+  </div>
+  <div class="panel"><h2>Exam-style questions</h2><h3>Multiple choice</h3><div id="quiz"></div><p id="score" class="note" aria-live="polite">Choose an answer to begin.</p>
+  <h3 style="margin-top:20px">Written answers</h3><p style="margin-bottom:8px">Write your own answer first, then open the model answer.</p><details><summary>Explain the principle of EMSA.</summary><p>A short labelled DNA probe is mixed with protein and run on a native polyacrylamide gel. DNA is negatively charged and moves to the positive electrode. When a protein is bound, the complex is larger and has less negative charge for its size, so it moves more slowly and appears as a higher, shifted band. The gel must be native, because SDS or urea would break the complex.</p></details><details><summary>How would you prove that a shifted band is specific and contains protein X?</summary><p>Specificity: add an excess of unlabelled wild-type probe, which should remove the shift, and an equal excess of unlabelled mutant probe, which should not. Identity: add an antibody to protein X. The band should move higher (supershift), or disappear if the antibody blocks DNA binding. Normal IgG from the same species should have no effect.</p></details><details><summary>What is the role of poly(dI–dC) in the binding reaction?</summary><p>It is a synthetic non-specific competitor DNA. General DNA-binding proteins in a nuclear extract bind to it instead of the labelled probe, which reduces background bands and smears. The specific protein still prefers its own sequence in the probe.</p></details><details><summary>What is a supershift? Why does the band move higher?</summary><p>A supershift is a further decrease in mobility when an antibody binds the protein in a DNA–protein complex. An IgG antibody adds about 150 kDa, so the DNA–protein–antibody complex is much larger and moves more slowly than the DNA–protein complex. As the antibody recognises one protein, the supershift identifies that protein.</p></details><details><summary>An antibody to protein X gives no supershift. Can you conclude that X is not in the complex? Explain.</summary><p>No. The part of X that the antibody recognises may be hidden in the complex, or the antibody may recognise only denatured protein. There may also be too little antibody. Try a second antibody to a different part of X, use a tagged protein with an antibody to the tag, or test pure protein X.</p></details></div>
+</main>
+<footer>© 2026 Dr. Amrendra Mishra, GITAM University<br>Simplified teaching model. Results shown are typical examples, not measurements.</footer>
+<script>
+const $=i=>document.getElementById(i),still=matchMedia('(prefers-reduced-motion: reduce)').matches,PI=Math.PI;
+const cv=$('cv');let g=cv.getContext('2d'),T=0;
+const INK='#14213a',GREY='#64748b',BLUE='#2563eb',RED='#dc2626',GREEN='#15803d',PURP='#8b5cf6',PINK='#f472b6',SKY='#38bdf8',GOLD='#f59e0b';
+/* ---------- Drawing helpers (420 x 420 units) ---------- */
+const seg=(p,a,b)=>{const x=Math.min(1,Math.max(0,(p-a)/(b-a)));return x*x*(3-2*x)},mix=(a,b,t)=>a+(b-a)*t,wob=(i,a=3)=>still?0:a*Math.sin(T*1.4+i*2.1);
+const rnd=s=>{let a=s*7919+13;return()=>{a=(a*16807+11)%2147483647;return a/2147483647}};
+const fade=(al,f)=>{if(al<=0)return;g.save();g.globalAlpha*=al;f();g.restore()};
+const at=(x,y,r,f)=>{g.save();g.translate(x,y);g.rotate(r);f();g.restore()};
+function txt(s,x,y,o={}){fade(o.al??1,()=>{g.font=`${o.b?'700':'500'} ${o.z||14}px -apple-system,"Segoe UI",Roboto,sans-serif`;g.textAlign=o.c||'center';g.textBaseline='middle';const L=String(s).split('\n'),h=(o.z||14)*1.2;L.forEach((l,i)=>{const yy=y+(i-(L.length-1)/2)*h;if(!o.nohalo){g.strokeStyle=o.halo||'#fbfdff';g.lineWidth=4;g.lineJoin='round';g.strokeText(l,x,yy)}g.fillStyle=o.f||INK;g.fillText(l,x,yy)})})}
+function line(x1,y1,x2,y2,c=INK,w=2,d){g.strokeStyle=c;g.lineWidth=w;g.lineCap='round';g.setLineDash(d||[]);g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y2);g.stroke();g.setLineDash([])}
+function arrow(x1,y1,x2,y2,c=INK,w=2){line(x1,y1,x2,y2,c,w);const a=Math.atan2(y2-y1,x2-x1);g.fillStyle=c;g.beginPath();g.moveTo(x2+3*Math.cos(a),y2+3*Math.sin(a));g.lineTo(x2-8*Math.cos(a-.45),y2-8*Math.sin(a-.45));g.lineTo(x2-8*Math.cos(a+.45),y2-8*Math.sin(a+.45));g.fill()}
+function rr(x,y,w,h,r,f,s,lw=1.5){g.beginPath();g.roundRect(x,y,w,h,r);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function disc(x,y,r,f,s,lw=1.5){g.beginPath();g.arc(x,y,Math.max(0,r),0,7);if(f){g.fillStyle=f;g.fill()}if(s){g.strokeStyle=s;g.lineWidth=lw;g.stroke()}}
+function helix(x0,x1,y,o={}){const a=o.a||8,w=o.w||38,c1=o.c1||BLUE,c2=o.c2||RED,k=2*PI/w,ph=o.ph||0;fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=6)line(x,y+a*Math.sin((x+ph)*k),x,y-a*Math.sin((x+ph)*k),'#94a3b8',1.3);for(const[c,s]of[[c1,1],[c2,-1]]){g.strokeStyle=c;g.lineWidth=o.lw||3;g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+s*a*Math.sin((x+ph)*k));g.stroke()}})}
+function duplex(x0,x1,y,o={}){fade(o.al??1,()=>{for(let x=x0+4;x<x1;x+=8)line(x,y,x,y+10,'#94a3b8',1.5);line(x0,y,x1,y,o.c1||BLUE,3.5);line(x0,y+10,x1,y+10,o.c2||BLUE,3.5)})}
+function wave(x0,x1,y,c,o={}){g.strokeStyle=c;g.lineWidth=o.lw||3;g.lineCap='round';g.beginPath();for(let x=x0;x<=x1;x+=2)g.lineTo(x,y+(o.a??4)*Math.sin((x-x0)/(o.w||9)));g.stroke()}
+const shade=(c,k)=>{const n=parseInt(c.slice(1),16);return'#'+[16,8,0].map(s=>Math.round(((n>>s)&255)*k).toString(16).padStart(2,'0')).join('')};
+function blob(x,y,r,c,l,o={}){fade(o.al??1,()=>{const P=[[-.45,-.2,.62],[.4,-.3,.6],[.45,.28,.55],[-.35,.35,.58],[0,0,.75]];for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r+1.6,shade(c,.62));for(const[a,b,q]of P)disc(x+a*r,y+b*r,q*r,c);if(l)txt(l,x,y,{b:1,z:o.z||14,f:o.f||INK,nohalo:1})})}
+function ab(x,y,r=0,c='#16a34a',s=1){at(x,y,r,()=>{g.scale(s,s);const d=shade(c,.65);for(const q of[-1,1]){line(q*3,24,q*3,0,d,5);line(q*3,0,q*15,-17,d,5);line(q*10,2,q*20,-12,d,4);line(q*3,24,q*3,0,c,3);line(q*3,0,q*15,-17,c,3);line(q*10,2,q*20,-12,c,2)}})}
+function bead(x,y,r,l){const G=g.createRadialGradient(x-r*.35,y-r*.35,r*.1,x,y,r);G.addColorStop(0,'#f1f5f9');G.addColorStop(1,'#8391a5');disc(x,y,r,G,'#56657a');if(l)txt(l,x,y,{z:12,nohalo:1,b:1})}
+function star(x,y,r=8,c='#ea580c'){g.fillStyle=c;g.beginPath();for(let i=0;i<10;i++){const q=i%2?r*.45:r,a=i*PI/5-PI/2;g.lineTo(x+q*Math.cos(a),y+q*Math.sin(a))}g.fill()}
+function pac(x,y,r,c='#65a30d',dir=0){const m=still?.5:.25+.25*Math.abs(Math.sin(T*5));at(x,y,dir,()=>{g.fillStyle=c;g.strokeStyle=shade(c,.6);g.lineWidth=1.5;g.beginPath();g.moveTo(0,0);g.arc(0,0,r,m,2*PI-m);g.closePath();g.fill();g.stroke()})}
+function gel(x,y,w,h,xs,o={}){const G=g.createLinearGradient(0,y,0,y+h);G.addColorStop(0,'#e3e6ea');G.addColorStop(1,'#eef0f3');g.fillStyle=G;g.fillRect(x,y,w,h);g.strokeStyle='#94a3b8';g.lineWidth=1.5;g.strokeRect(x,y,w,h);if(!o.nowell)for(const a of xs)rr(a-(o.lw||16),y+5,2*(o.lw||16),6,1,'#b6bfca')}
+function band(x,y,w,h,al=1){if(al<=.01)return;g.save();g.globalAlpha*=Math.min(1,al);g.shadowColor='#1b2230';g.shadowBlur=h;g.fillStyle='#1b2230';g.beginPath();g.roundRect(x-w/2,y-h/2,w,h,h/2);g.fill();g.restore()}
+function smear(x,y0,y1,w,al,pk=.5){if(al<=0||y1<=y0)return;g.save();g.globalAlpha*=al;const G=g.createLinearGradient(0,y0,0,y1);G.addColorStop(0,'#1b223000');G.addColorStop(pk,'#1b2230');G.addColorStop(1,'#1b223000');g.fillStyle=G;g.fillRect(x-w/2,y0,w,y1-y0);g.restore()}
+function brack(x,y0,y1,c=INK){line(x,y0,x+7,y0,c);line(x+7,y0,x+7,y1,c);line(x,y1,x+7,y1,c)}
+/* Extra canvases for the "try it" tools */
+const views=[];
+function view(id,W,H,draw){const c=$(id);c.style.aspectRatio=W+'/'+H;const r=()=>{const w=c.clientWidth,k=Math.min(3,devicePixelRatio||1);if(!w)return;c.width=Math.round(w*k);c.height=Math.round(w*k*H/W);const old=g;g=c.getContext('2d');g.setTransform(c.width/W,0,0,c.width/W,0,0);draw();g=old};views.push(r);return r}
+addEventListener('resize',()=>views.forEach(f=>f()));
+const pressed=(box,b)=>[...box.children].forEach(x=>x.setAttribute('aria-pressed',x==b));
+
+/* ---------- This technique ---------- */
+const START='Label the probe',C={add:'none',ic:'yes',ab:'sup'};
+const probe=(x,y,al=1,lab=1,c=BLUE,r=0)=>fade(al,()=>at(x,y,r,()=>{helix(-30,30,0,{a:5,w:24,c1:c,c2:c,lw:2.5});if(lab)star(-34,0,8)}));
+const YF=350,YS=170,YSS=115;
+const S=()=>({none:.58,mut:.56,wt:.03}[C.add]);
+function lanes(X,run){const y=v=>85+(v-85)*run,f=(x,s,al=1)=>{band(x,y(YF),44,10,(1-s)*al);band(x,y(YS),44,10,s*al)};f(X[0],0);f(X[1],.6);const x=X[2],s=S();
+ if(C.ab=='sup'){band(x,y(YF),44,10,1-s);band(x,y(YSS),44,10,s*.92);band(x,y(YS),44,8,s*.12)}else f(x,C.ab=='block'?s*.05:s);
+ if(C.ic=='no'){const q=C.add=='none'?1:.3;band(x,y(140),44,7,.4*q);band(x,y(215),44,7,.45*q);band(x,y(255),44,7,.3*q);smear(x,y(100),y(300),44,.45*q)}}
+const names=()=>['Probe\nonly','+ Extract','Your\nlane'];
+const STEPS=[
+{nav:'Probe',title:'Make a short labelled probe',act:['Make two complementary DNA strands of 20–50 bases that contain the suspected binding site, and let them pair (<b>anneal</b>).','Label the end with ³²P, biotin or a fluorescent dye.'],why:'A short probe moves fast in the gel, so the change caused by a bound protein is large. Only the probe is labelled, so <b>every band you see contains the probe</b>.',
+draw(p){const a=seg(p,.1,.6);helix(100,330,200,{a:12,w:60});star(mix(40,92,a),mix(70,200,a),14);txt('label',mix(80,92,a),mix(70,165,a),{b:1});fade(seg(p,.6,.9),()=>{rr(170,180,95,40,8,null,'#6d28d9',2);txt('binding site',217,245,{f:'#6d28d9',b:1});txt('20–50 bp',217,290)})}},
+{nav:'Bind',title:'Mix the protein with the probe',act:['Mix the nuclear extract (or pure protein) with <b>poly(dI–dC)</b> and any unlabelled competitor.','Then add the labelled probe, and wait about 20–30 minutes.'],why:'The competitors go in <b>first</b>, so that they can occupy the proteins before the labelled probe arrives.</p><p style="margin-top:8px">The protein finds its sequence and binds. A crude extract also holds many proteins that bind <b>any</b> DNA. Poly(dI–dC) keeps those busy. Unlabelled probe competes for the specific protein.',
+ch:[['add','Which competitor do you add?',{none:'None',wt:'Unlabelled wild-type probe, 100×',mut:'Unlabelled mutant probe, 100×'},{none:'Probe and nuclear extract only.',wt:'It carries the same site but has no label.',mut:'The binding site is changed, so the protein should largely ignore it.'}],['ic','Is poly(dI–dC) included?',{yes:'Yes',no:'No'},{yes:'Non-specific proteins bind to it instead of your probe.',no:'Non-specific proteins are free to bind your probe.'}]],
+draw(p){rr(35,45,350,300,20,'#eef6fd','#9fb3c8',2);const a=seg(p,.1,.7),P=[[110,110],[290,120],[120,220],[290,235]];P.forEach(([x,y],i)=>{const b=i<3;if(C.add=='wt'){probe(x+wob(i),y,1);return}probe(x+wob(i),y,1);if(b)blob(x+wob(i),mix(y-60,y-2,a),20,PURP,'P',{al:a})});if(C.add=='wt')for(let i=0;i<5;i++){const x=80+i*66+wob(i+5),y=290-(i%2)*28;probe(x,y,1,0,'#94a3b8');if(i<3)blob(x,mix(y-70,y-2,a),17,PURP,'P',{al:a})}if(C.add=='mut')for(let i=0;i<5;i++)probe(80+i*66+wob(i+5),305-(i%2)*24,1,0,'#94a3b8');
+ if(C.ic=='no')for(let i=0;i<4;i++){const[x,y]=P[i];blob(x+27+wob(i),mix(y+50,y+3,a),10,'#a8a29e','',{al:a})}else for(let i=0;i<2;i++){const x=195+i*8,y=170+i*70;line(x-28,y,x+28,y,'#cbd5e1',6);disc(x-10+wob(i),y-6,8,'#a8a29e','#57534e');disc(x+14+wob(i),y-6,8,'#a8a29e','#57534e')}
+ txt({none:'Purple: specific protein   Grey: other proteins',wt:'Unlabelled probe (grey) takes the protein',mut:'The mutant probe (grey) is ignored'}[C.add],210,380,{z:13,al:seg(p,.7,.9)})}},
+{nav:'Antibody',title:'Add an antibody: the supershift test',act:['Add an antibody to the protein you suspect, usually after the complex has formed.','In a second tube, add the same amount of <b>normal IgG</b> as a control.'],
+why:'A shift shows that <b>some</b> protein binds. An antibody can show <b>which</b> one. An IgG adds about 150 kDa, so DNA + protein + antibody moves even more slowly: the <b>supershift</b>.</p><p style="margin-top:8px">Some antibodies attach to the part of the protein that touches the DNA. The protein then cannot bind, and the shifted band <b>disappears</b> instead. The order of mixing can change which result you see.',
+ch:[['ab','Which antibody do you add?',{none:'None',sup:'Specific: binds away from the DNA',block:'Specific: covers the DNA-binding part',igg:'Normal IgG (control)'},{none:'No test of identity.',sup:'It joins the complex and makes it larger.',block:'It stops the protein from holding the DNA.',igg:'It does not recognise the protein, so nothing should change.'}]],
+draw(p){const wt=C.add=='wt',a=seg(p,.1,.6),y=C.ab=='block'&&!wt?300:230,off=C.ab=='block'?seg(p,.6,.85):0,x=210+wob(1);
+ at(x,y,0,()=>{helix(-125,125,0,{a:13,w:62,c1:wt?'#94a3b8':BLUE,c2:wt?'#94a3b8':BLUE});if(!wt)star(-138,0,12)});
+ const py=y-2-off*(wt?62:160);if(C.ab=='sup')ab(x+16,mix(20,py-74,a),PI+.25,'#16a34a',2);if(C.ab=='block')ab(x+off*4,mix(385,py+73,a),0,'#16a34a',2);if(C.ab=='igg')ab(330+wob(4),mix(30,115,a),.4,'#94a3b8',2);
+ blob(x,py,42,PURP,'P',{z:18});
+ if(wt)at(210+wob(3),325,0,()=>{helix(-80,80,0,{a:9,w:44,c1:BLUE,c2:BLUE});star(-92,0,10);txt('labelled probe: free',0,30,{z:13})});
+ txt(wt?(C.ab=='none'?'The protein is on unlabelled DNA':'Any complex here has no label, so it is not seen'):{none:'DNA + protein',sup:'DNA + protein + antibody: larger still',block:'The protein cannot hold the DNA',igg:'Normal IgG does not bind the protein'}[C.ab],210,393,{b:1,z:14,al:seg(p,.7,.9)})}},
+{nav:'Native gel',title:'Run a native gel',act:['Load the mixture on a 4–6% polyacrylamide gel <b>without SDS or urea</b>. Do not heat the sample.','Use a low-salt buffer, and keep the gel cool while it runs.'],why:'DNA is negative and moves to the + electrode. A bound protein makes the complex larger and lowers its charge for its size, so it moves <b>more slowly</b>. The gel also acts as a cage: if the complex separates, its parts stay close and can rebind. The low salt helps to hold the complex together.',dur:7,
+draw(p){const X=[130,215,300];gel(90,65,250,320,X,{lw:24});lanes(X,seg(p,.05,.95));names().forEach((t,i)=>txt(t,X[i],40,{z:13}));txt('−',65,75,{b:1,z:20});txt('+',65,375,{b:1,z:20});arrow(65,100,65,350,GREY)}},
+{nav:'Read',title:'Read the shift',act:['Detect the label: X-ray film or a phosphor screen for ³²P, a scanner for a dye, or streptavidin–enzyme and light for biotin.','Compare your lane with the first two lanes.'],why:'The first lane shows where <b>free DNA</b> runs. Any higher band is DNA that carries something extra. The controls tell you what that is and whether the binding is specific.',
+draw(p){const X=[75,150,225];gel(38,65,224,320,X,{lw:24});lanes(X,1);names().forEach((t,i)=>txt(t,X[i],40,{z:13}));fade(seg(p,.1,.5),()=>{arrow(290,YF,270,YF);txt('Free DNA',345,YF,{b:1});const lost=C.add=='wt'||C.ab=='block';arrow(290,YS,270,YS);txt(lost?'Shift lost in\nyour lane':C.ab=='sup'?'Shift':'DNA–protein\ncomplex (shift)',346,YS,{b:1,z:13});if(C.ab=='sup'&&!lost){arrow(290,YSS,270,YSS);txt('Supershift',345,YSS,{b:1})}if(C.ic=='no')txt(C.add=='none'?'non-specific\nbands and smear':'weaker non-\nspecific bands',346,245,{z:13,f:'#b91c1c'})})}}];
+function result(){const m=[],wt=C.add=='wt';
+ if(wt){m.push('<b>The shift disappears.</b> The unlabelled wild-type probe took the protein. The labelled probe is still there, but free. Compare with the mutant competitor to prove specificity.');if(C.ab!='none')m.push('<b>The antibody cannot be judged here.</b> There is no labelled complex left to supershift. Remove the wild-type competitor to test the antibody.')}
+ else{m.push({none:'<b>Your lane has a shift like lane 2:</b> a protein binds the probe. You do not yet know which protein it is.',sup:'<b>A supershift:</b> DNA + protein + antibody is larger still. This identifies the protein in the complex. A little of the normal shift remains, because not every complex has an antibody.',block:'<b>The shift disappears, with no supershift.</b> This antibody covers the DNA-binding part. It still points to this protein, but only if normal IgG leaves the shift unchanged.',igg:'<b>The shift does not move.</b> This is the correct result for normal IgG. It shows that a change with the specific antibody is real.'}[C.ab]);if(C.add=='mut')m.push('<b>The mutant competitor did not remove the complex,</b> so the changed bases are needed for binding.')}
+ if(C.ic=='no')m.push(C.add=='none'?'<b>Extra bands and a smear</b> come from other proteins that bind any DNA. Lane 2 had poly(dI–dC), so it is clean.':'<b>The non-specific bands are weaker, but not gone.</b> A 100× excess of any DNA also takes away some non-specific proteins. Poly(dI–dC) is still needed.');
+ m.push('Change one condition in step 2 or 3, and predict the gel before you look.');return m}
+const QZ=[["Why must the gel be native?",["To separate the DNA strands","To keep the DNA–protein complex together","To make the label brighter"],1,"SDS or urea would remove the protein from the DNA."],
+["A 100-fold excess of unlabelled wild-type probe removes the shifted band. This shows that…",["the DNA was degraded","the protein was destroyed","the binding can be competed by the same sequence"],2,"The protein is now mostly on unlabelled DNA, which is invisible."],
+["Which result identifies the protein in the complex?",["A supershift with a specific antibody","A shift with nuclear extract","A strong free probe band"],0,"The antibody recognises only its own target protein."],
+["An antibody to protein X removes the shifted band, but no supershift appears. Normal IgG has no effect. The best explanation is…",["the antibody blocks X from binding the DNA","X is not in the extract","the probe has no label"],0,"The antibody probably covers the DNA-binding part of X. The IgG control shows that the effect is specific."],
+["Why does a supershifted band run higher than the normal shift?",["The antibody cuts the DNA","The antibody adds more label","The antibody makes the complex larger"],2,"An IgG adds about 150 kDa to the complex."],
+["At which protein concentration is half of the probe bound?",["Ten times the K<sub>d</sub>","At the K<sub>d</sub>","At zero protein"],1,"When [P] = K<sub>d</sub>, the fraction bound is ½. This applies when the probe is very dilute."]];
+const PS=[0,1,3,10,30,100,300,1000],kd=()=>10**+$('t1').value,fr=P=>P/(P+kd());
+const v1=view('v1',480,430,()=>{const X=PS.map((_,i)=>75+i*52);gel(48,28,418,140,X,{lw:16});PS.forEach((P,i)=>{const f=fr(P);band(X[i],145,32,8,1-f);band(X[i],75,32,8,f);txt(P,X[i],182,{z:12})});txt('Protein (nM)',256,200,{z:12,f:GREY});txt('Bound',24,75,{z:11});txt('Free',24,145,{z:11});
+ const x=l=>75+(l+.5)/3.5*364,y=f=>385-f*150;line(75,385,440,385,'#94a3b8',1);for(const f of[0,.5,1]){line(75,y(f),440,y(f),'#dbe3ec',1);txt(f*100+'%',66,y(f),{z:12,c:'right',f:GREY})}for(const l of[0,1,2,3])txt(10**l,x(l),399,{z:12,f:GREY});txt('Protein (nM, log scale)',256,418,{z:12,f:GREY});txt('Probe bound',80,222,{z:12,f:GREY,c:'left'});g.strokeStyle=BLUE;g.lineWidth=2;g.beginPath();for(let l=-.5;l<=3;l+=.05)g.lineTo(x(l),y(fr(10**l)));g.stroke();PS.slice(1).forEach(P=>disc(x(Math.log10(P)),y(fr(P)),4.5,BLUE,'#fff',2));const k=x(Math.log10(kd()));line(k,y(.5),k,385,'#be123c',1.5,[4,3]);txt('Kd',k+14,374,{b:1,z:12,f:'#be123c'})});
+function rd(){const k=kd();$('kv').textContent=(k<10?k.toFixed(1):Math.round(k))+' nM';$('msg').innerHTML=(k<=10?'<b>Strong binding:</b> very little protein is needed to shift the probe.':k<100?'<b>Moderate binding.</b>':'<b>Weak binding:</b> a lot of protein is needed.')+' Half of the probe is bound where the curve crosses 50%. A <b>lower K<sub>d</sub></b> means tighter binding.';v1()}$('t1').oninput=rd;rd();
+/* Competition: probe 1 nM, Kd 1 nM, total protein 2.1 nM; free protein solved by bisection */
+const CS=[0,2,5,10,25,50,100,200],bnd=(c,w)=>{let a=0,b=2.1;for(let i=0;i<50;i++){const q=(a+b)/2;q+q/(1+q)+c*q/(w+q)>2.1?b=q:a=q}return a/(1+a)};
+const v2=view('v2',480,330,()=>{const w=10**+$('t2').value,X=CS.map((_,i)=>95+i*49);[['Wild-type\ncompetitor',1,30],['Mutant\ncompetitor',w,160]].forEach(([n,k,y])=>{gel(68,y,398,105,X,{lw:16});CS.forEach((c,i)=>{const f=bnd(c,k);band(X[i],y+38,32,8,f);band(X[i],y+84,32,8,1-f)});txt(n,33,y+52,{z:11.5,b:1})});CS.forEach((c,i)=>txt(c+'×',X[i],284,{z:12}));txt('Unlabelled competitor (times the labelled probe)',267,308,{z:12,f:GREY})});
+function r2(){const w=10**+$('t2').value,q=w<10?w.toFixed(1):Math.round(w);$('k2').textContent=q+' times weaker';$('m2').innerHTML=w<2?'<b>No difference:</b> the mutant competes as well as the wild type. The changed bases are not important for binding.':w<30?'<b>Partly weakened:</b> the mutant still competes, but more of it is needed. The changed bases help binding.':'<b>Clear difference:</b> the mutant hardly competes. The changed bases are needed for binding.';v2()}$('t2').oninput=r2;r2();
+/* Unknown gel */
+const UL=['Probe\nonly','Extract','+ WT\ncomp.','+ Mut.\ncomp.','+ Anti-\nX','+ Anti-\nY','+ IgG'];
+const v3=view('v3',480,380,()=>{const X=UL.map((_,i)=>85+i*58);gel(54,50,406,310,X,{lw:19});UL.forEach((t,i)=>{txt(t,X[i],26,{z:12});band(X[i],335,40,9,[1,.45,.85,.5,.45,.45,.45][i]);if(!i)return;if(i!=2&&i!=4)band(X[i],135,40,8,.75);if(i==4){band(X[i],85,40,8,.7);band(X[i],135,40,8,.1)}if(i!=2)band(X[i],190,40,8,.6);band(X[i],245,40,8,i==2||i==3?.38:.5)});[[135,'1'],[190,'2'],[245,'3']].forEach(([y,t])=>txt(t,30,y,{b:1,z:16}));txt('Free',28,335,{z:12})});v3();
+const OP=['Specific, contains X','Specific, X not detected','Non-specific'],UA=[0,1,2],ua=[-1,-1,-1];
+const u3=()=>{$('ug').innerHTML=[0,1,2].map(i=>`<p style="margin-top:8px"><b>Complex ${i+1}</b></p><div class="row">${OP.map((o,j)=>`<button data-i="${i}" data-j="${j}" aria-pressed="${ua[i]==j}" style="padding:4px 10px">${o}</button>`).join('')}</div>`).join('')};u3();
+$('ug').onclick=e=>{const b=e.target.closest('button');if(!b)return;ua[+b.dataset.i]=+b.dataset.j;u3()};
+$('uc').onclick=()=>{const H=['Complex 1: look at the wild-type competitor lane, then at the anti-X lane.','Complex 2: the wild-type competitor removes it and the mutant does not. Does any antibody move it?','Complex 3: compare the two competitor lanes. Is there a difference?'];$('um').innerHTML=ua.includes(-1)?'Choose an answer for all three complexes first.':ua.every((v,i)=>v==UA[i])?'<b>All correct.</b> Complex 1 is specific and is supershifted by anti-X. Complex 2 is also specific, but X and Y were not detected in it. Complex 3 is weakened equally by both competitors, so it is non-specific. Anti-Y has no effect: Y is absent, or the antibody cannot reach it.':H.filter((_,i)=>ua[i]!=UA[i]).join('<br>')};
+/* ---------- Controls ---------- */
+const LAST=STEPS.length-1,C0={...C};let cur=0,p=0,auto=false,hold=0,held=false;
+const val=v=>typeof v=='function'?v():v,dur=()=>STEPS[cur].dur||6;
+function info(){const s=STEPS[cur];let h=`<h2>${cur+1}. ${s.title}</h2><h3>What happens</h3><ul>${val(s.act).map(x=>`<li>${x}</li>`).join('')}</ul><h3>The principle</h3><p>${val(s.why)}</p>`;
+ for(const[k,q,o,m]of s.ch||[])h+=`<div class="choice"><b>${q}</b><div class="row">${Object.entries(o).map(([v,t])=>`<button data-k="${k}" data-v="${v}" aria-pressed="${C[k]==v}">${t}</button>`).join('')}</div><p style="margin-top:8px">${m[C[k]]}</p></div>`;
+ if(cur==LAST){h+=`<h3>What your result means</h3><ul>${result().map(x=>`<li>${x}</li>`).join('')}</ul>`;if(Object.keys(C).some(k=>C[k]!=C0[k]))h+='<div class="row"><button id="reset" class="go">Reset the experiment</button></div>'}
+ $('info').innerHTML=h;cv.setAttribute('aria-label','Animation: '+s.title);
+ [...$('nav').children].forEach((b,i)=>i==cur?b.setAttribute('aria-current','step'):b.removeAttribute('aria-current'));
+ $('back').disabled=cur==0;$('next').disabled=cur==LAST}
+// The first step waits for a click before anything moves
+function setHeld(v){held=v;$('next').textContent=v?START:'Next step';$('replay').disabled=v}
+function go(i,run=auto){cur=i;setHeld(i==0&&!run);p=still&&!held?1:0;hold=0;info();if(still)frame()}
+function setAuto(v){auto=v;$('auto').setAttribute('aria-pressed',v);$('auto').textContent=v?'Pause':'Play all'}
+$('nav').innerHTML=STEPS.map((s,i)=>`<button data-i="${i}">${i+1}. ${s.nav}</button>`).join('');
+$('nav').onclick=e=>{const b=e.target.closest('button');if(b){setAuto(false);go(+b.dataset.i)}};
+$('back').onclick=()=>{setAuto(false);go(cur-1)};$('next').onclick=()=>{if(held){go(0,true);return}setAuto(false);go(cur+1)};$('replay').onclick=()=>go(cur,true);if(still)$('auto').hidden=true;
+$('auto').onclick=()=>{setAuto(!auto);if(auto&&(held||cur==LAST&&p>=1))go(0)};
+$('info').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id=='reset'){Object.assign(C,C0);go(0);return}
+ C[b.dataset.k]=b.dataset.v;go(cur,true);$('info').querySelector(`[data-k=${b.dataset.k}][data-v=${b.dataset.v}]`).focus()};
+function frame(){const w=cv.clientWidth,r=Math.min(3,devicePixelRatio||1),W=Math.round(w*r);if(!W)return;if(cv.width!=W||cv.height!=W){cv.width=W;cv.height=W}
+ g.setTransform(W/420,0,0,W/420,0,0);g.clearRect(0,0,420,420);STEPS[cur].draw(p);$('bar').style.width=p*100+'%'}
+let last=0;
+function loop(t){const dt=Math.min(.1,(t-last)/1000);last=t;T+=dt;if(!held)p=Math.min(1,p+dt/dur());
+ if(auto&&p>=1){hold+=dt;if(hold>5){if(cur<LAST)go(cur+1);else setAuto(false)}}frame();requestAnimationFrame(loop)}
+/* ---------- Questions ---------- */
+const ans=[];
+$('quiz').innerHTML=QZ.map((q,i)=>`<div class="q"><p>${i+1}. ${q[0]}</p><div class="row">${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join('')}</div><p id="fb${i}" aria-live="polite"></p></div>`).join('');
+$('quiz').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.q,ok=+b.dataset.o==QZ[i][2];if(ans[i]===undefined)ans[i]=ok;
+ for(const x of b.parentNode.children)x.className='';b.className=ok?'right':'wrong';$('fb'+i).textContent=ok?'Correct. '+QZ[i][3]:'Not quite; try again.';
+ const n=ans.filter(x=>x!==undefined).length;$('score').textContent=n<QZ.length?`${n} of ${QZ.length} answered.`:`First-try score: ${ans.filter(Boolean).length} of ${QZ.length}.`};
+go(0);views.forEach(f=>f());
+if(still)addEventListener('resize',frame);else requestAnimationFrame(t=>{last=t;loop(t)});
+</script>
+</body>
+</html>
